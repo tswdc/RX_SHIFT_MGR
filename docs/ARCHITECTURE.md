@@ -276,6 +276,35 @@ seat). Times are `timestamptz`; `ShiftTag` default times are wall-clock
 Database errors raised by these rules use SQLSTATE `23514`/`23505`; the API's
 error handler maps them to 400/409 responses.
 
+### Mail token vault and audit log (email migration, phase 1)
+
+`UserOAuthToken` (one row per user, cascade-deleted with them) holds the Entra
+ID refresh token used to send mail as that pharmacist through Microsoft Graph.
+It is kept off `User` so no user query can select it.
+`EmailNotificationLog` records every outbound email: type, sender (on whose
+behalf), recipient, subject, provider (`GRAPH_API_DELEGATED`, `GRAPH_API_APP`,
+`SMTP_FALLBACK`), delivery status, attempts, provider message id and error.
+
+Refresh tokens are sealed by `apps/api/src/lib/crypto.service.ts`:
+
+- AES-256-GCM via `node:crypto`, keyed by `TOKEN_ENCRYPTION_KEY_HEX` (64 hex
+  characters, required; the API refuses to start without a usable key).
+- A fresh random 12-byte IV for every write; the 16-byte tag length is pinned
+  on decrypt so truncated tags are rejected.
+- The owning `userId` is bound as additional authenticated data, so an
+  envelope copied onto another user's row fails to decrypt.
+- Decryption failures raise `SecretDecryptionError` with a fixed message.
+
+| Rule                                                            | Database                              |
+| --------------------------------------------------------------- | ------------------------------------- |
+| IV is 12 bytes hex, tag 16 bytes hex, ciphertext base64         | CHECK constraints                     |
+| No IV shared between rows                                       | unique index on `iv`                  |
+| A new ciphertext on UPDATE comes with a new IV                  | trigger                               |
+| `revocationReason` and `revokedAt` set exactly when revoked     | CHECK constraint                      |
+| One log row per logical message                                 | unique `idempotencyKey` (SHA-256)     |
+| Delegated Graph mail names its sender; log survives user delete | insert trigger + `ON DELETE SET NULL` |
+| `attempts ≥ 1`; FAILED rows carry `errorMessage`                | CHECK constraints                     |
+
 ## Fair auto-assignment
 
 For a date range: load active `PHARMACY` users and their assignments in the
@@ -304,3 +333,11 @@ reported back as unfilled rather than silently skipped.
 2. **Backend core and auth** (done): Entra ID middleware, RBAC, Personnel CRUD + import
 3. **Shift engine, fair scheduler, swap engine, emails, cron** (done)
 4. **Mobile-first frontend** (done): see [Web app](#web-app-phase-4)
+
+Email migration to Microsoft Graph (delegated sending with an SMTP/app-only
+fallback):
+
+1. **Token vault, AES-256-GCM crypto engine, schema** (done)
+2. Token lifecycle and MSAL adapter
+3. Unified email service, provider routing, audit logging
+4. Responsive templates, swap and reminder integration

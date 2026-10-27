@@ -13,7 +13,7 @@ Architecture and data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Getting started
 
 ```bash
-cp .env.example .env          # then fill in DATABASE_URL and the Entra ID values
+cp .env.example .env          # then fill in DATABASE_URL, TOKEN_ENCRYPTION_KEY_HEX and the Entra ID values
 npm install                   # also generates the Prisma client
 npm run db:deploy             # apply migrations
 npm run db:seed               # Morning/Evening tags + SEED_ADMIN_EMAIL as admin
