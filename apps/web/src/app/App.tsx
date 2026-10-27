@@ -14,7 +14,6 @@ import { ApiError, errorMessage } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useMe } from '@/lib/queries';
 import { queryClient } from '@/lib/queryClient';
-import { UpdatePrompt } from './UpdatePrompt';
 
 const AdminPage = lazy(() =>
   import('@/features/admin/AdminPage').then((m) => ({ default: m.AdminPage })),
@@ -34,7 +33,6 @@ export function App() {
           </Routes>
         </BrowserRouter>
         <Toaster position="top-center" richColors closeButton />
-        <UpdatePrompt />
       </AuthProvider>
     </QueryClientProvider>
   );

@@ -35,7 +35,23 @@ async function runRedirectBridge() {
   }
 }
 
+/**
+ * Earlier builds were an installable PWA with a service worker and offline
+ * caches. Remove any that are still registered in this browser (public/sw.js
+ * does the same for tabs the old worker still controls).
+ */
+function removeLegacyServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  void navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
+    .then(() => ('caches' in window ? caches.keys() : []))
+    .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+    .catch((error: unknown) => console.warn('Could not remove the old service worker', error));
+}
+
 async function start() {
+  removeLegacyServiceWorker();
   if (isRedirectBridgePage()) {
     await runRedirectBridge();
     return;

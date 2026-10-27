@@ -1,6 +1,6 @@
 # RX Shift Manager
 
-Mobile-first on-duty shift management PWA for a pharmacy: multiple pharmacists
+Mobile-first on-duty shift management web app for a pharmacy: multiple pharmacists
 per shift, fair automatic scheduling and strictly controlled one-level swaps.
 Architecture and data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -34,7 +34,8 @@ Check the API with `curl http://localhost:4000/api/health`.
 | `npm run db:migrate` | Create/apply a migration in development                                             |
 | `npm run db:studio`  | Prisma Studio                                                                       |
 
-## Installing on a phone
+## Using it on a phone
 
-Open the deployed site over HTTPS, then use **Share → Add to Home Screen** on
-iOS Safari or **Install app** on Android Chrome.
+It is a regular website: open the deployed address in Safari or Chrome. There is
+nothing to install, and the app always loads fresh data from the server (no
+offline cache).
