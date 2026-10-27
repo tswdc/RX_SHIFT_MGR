@@ -2,6 +2,11 @@
 export interface MailConnectionDto {
   /** The organization has turned on sending from pharmacists' own mailboxes. */
   enabled: boolean;
+  /**
+   * This admin's mailbox can send the app's system mail (reminders, notices)
+   * once connected (EMAIL_TRANSPORT=graph_admin).
+   */
+  systemSender: boolean;
   /** A working token is stored for this user. */
   connected: boolean;
   /**

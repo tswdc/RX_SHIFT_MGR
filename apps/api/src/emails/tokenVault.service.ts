@@ -19,7 +19,8 @@ import {
  * refresh token back, and mark it revoked when Entra ID rejects it.
  *
  * Only request-driven code (swap actions) calls getDelegatedAccessToken; the
- * cron workers never load user tokens.
+ * cron workers never load a pharmacist's token; with EMAIL_TRANSPORT=graph_admin
+ * the system provider uses the token of the admin who connected for system mail.
  */
 
 export type DelegatedTokenResult =

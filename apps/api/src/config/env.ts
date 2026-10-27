@@ -58,13 +58,20 @@ const envSchema = z.object({
 
   /**
    * System mail provider (reminders, broadcasts, and fallback for swap mail):
-   * `graph` sends app-only through GRAPH_SENDER_MAILBOX (SMTP, when configured,
-   * is the secondary fallback); `smtp` uses SMTP only; `log` only logs.
+   * `graph_admin` sends from the mailbox of an admin who connected it in the
+   * app (delegated Graph); `graph` sends app-only through GRAPH_SENDER_MAILBOX.
+   * In both, SMTP (when SMTP_HOST is set) is the secondary fallback. `smtp`
+   * uses SMTP only; `log` only logs.
    */
-  EMAIL_TRANSPORT: z.enum(['graph', 'smtp', 'log']).default('log'),
+  EMAIL_TRANSPORT: z.enum(['graph_admin', 'graph', 'smtp', 'log']).default('log'),
   EMAIL_FROM: z.string().min(1),
   /** Operations mailbox used for app-only Graph sendMail (EMAIL_TRANSPORT=graph). */
   GRAPH_SENDER_MAILBOX: z.string().default(''),
+  /**
+   * EMAIL_TRANSPORT=graph_admin: the admin whose mailbox sends system mail.
+   * Empty = any active admin with a connected mailbox, most recently refreshed first.
+   */
+  SYSTEM_MAIL_ADMIN_EMAIL: z.union([z.email(), z.literal('')]).default(''),
   /** Send swap mail from each pharmacist's own mailbox once they have connected it. */
   GRAPH_DELEGATED_MAIL_ENABLED: booleanString,
   /**
@@ -115,6 +122,9 @@ function parseEnv(): Env {
       problems.push('AZURE_AD_API_CLIENT_SECRET is required when EMAIL_TRANSPORT=graph');
     }
   }
+  if (env.EMAIL_TRANSPORT === 'graph_admin' && !env.AZURE_AD_API_CLIENT_SECRET) {
+    problems.push('AZURE_AD_API_CLIENT_SECRET is required when EMAIL_TRANSPORT=graph_admin');
+  }
   if (env.GRAPH_DELEGATED_MAIL_ENABLED && !env.AZURE_AD_API_CLIENT_SECRET) {
     problems.push('AZURE_AD_API_CLIENT_SECRET is required when GRAPH_DELEGATED_MAIL_ENABLED=true');
   }
@@ -130,6 +140,13 @@ export const env = parseEnv();
 
 /** Authority for the organization's single Entra ID tenant. */
 export const azureAdAuthority = `https://login.microsoftonline.com/${env.AZURE_AD_TENANT_ID}`;
+
+/** Who may connect their mailbox: everyone for swap mail, admins also for system mail. */
+export function canConnectMailbox(role: 'ADMIN' | 'PHARMACY'): boolean {
+  return (
+    env.GRAPH_DELEGATED_MAIL_ENABLED || (env.EMAIL_TRANSPORT === 'graph_admin' && role === 'ADMIN')
+  );
+}
 
 /** Where Entra ID returns the user after they consent to delegated mail. */
 export const mailConsentRedirectUri =

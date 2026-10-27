@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { MailConnectionDto, MailConsentOutcome, MailConsentStartDto } from '@rx/shared';
 import { Router, type CookieOptions, type Response } from 'express';
 import { z } from 'zod';
-import { env } from '../../config/env';
+import { canConnectMailbox, env } from '../../config/env';
 import { getMailAuthAdapter, DelegatedGrantError } from '../../emails/msalMail.adapter';
 import { getTokenVault } from '../../emails/tokenVault.service';
 import { getTokenCipher, SecretDecryptionError } from '../../lib/crypto.service';
@@ -78,9 +78,11 @@ const sameNonce = (a: string, b: string) => {
 export const mailConsentRouter = Router();
 
 mailConsentRouter.get('/', async (req, res) => {
-  const connection = await getTokenVault().connection(currentUser(req).id);
+  const user = currentUser(req);
+  const connection = await getTokenVault().connection(user.id);
   const body: MailConnectionDto = {
-    enabled: env.GRAPH_DELEGATED_MAIL_ENABLED,
+    enabled: canConnectMailbox(user.role),
+    systemSender: env.EMAIL_TRANSPORT === 'graph_admin' && user.role === 'ADMIN',
     connected: connection.connected,
     reconnectRequired: connection.reconnectRequired,
     lastRefreshedAt: connection.lastRefreshedAt?.toISOString() ?? null,
@@ -89,10 +91,10 @@ mailConsentRouter.get('/', async (req, res) => {
 });
 
 mailConsentRouter.post('/start', async (req, res) => {
-  if (!env.GRAPH_DELEGATED_MAIL_ENABLED) {
+  const user = currentUser(req);
+  if (!canConnectMailbox(user.role)) {
     throw conflict('Sending email from your own mailbox is not turned on for this pharmacy');
   }
-  const user = currentUser(req);
   const adapter = getMailAuthAdapter();
   const { verifier, challenge } = await adapter.createPkcePair();
   const nonce = randomBytes(32).toString('base64url');
