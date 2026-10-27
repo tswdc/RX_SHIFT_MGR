@@ -214,18 +214,45 @@ RX_SHIFT_MGR/
 │       │   ├── manifest.json     # PWA manifest
 │       │   └── icons/            # 192/512/maskable/apple-touch + SVG
 │       └── src/
-│           ├── main.tsx
-│           ├── app/              # (P4) providers, router, AppShell
+│           ├── main.tsx          # initMsal() (finishes redirect sign-in), then MsalProvider + App
+│           ├── app/              # App (providers, router, roster gate), UpdatePrompt (PWA)
 │           ├── components/
-│           │   ├── ui/           # (P4) shadcn primitives: button, drawer (vaul), dialog, ...
-│           │   ├── layout/       # (P4) BottomNav (<768px), Sidebar (≥768px)
-│           │   ├── calendar/     # (P4) AdaptiveCalendar, CapacityBadge, AvatarStack
-│           │   ├── shifts/ swaps/ admin/
-│           ├── features/         # (P4) schedule, my-shifts, swaps, summary, admin, auth
-│           ├── hooks/            # (P4) useIsDesktop, useResponsiveSheet
-│           ├── lib/              # utils (cn), (P4) api client, msal config
+│           │   ├── ui/           # button, badge, card, form, ResponsiveDialog (Radix dialog / vaul drawer), avatar-stack
+│           │   ├── layout/       # AppShell: bottom nav (<768px), collapsible sidebar (≥768px)
+│           │   ├── calendar/     # CalendarView (FullCalendar, lazy), AgendaView (week ribbon + swipe)
+│           │   ├── shifts/       # ShiftCard, CapacityBadge, SwapLockedBadge, ShiftDetails/ShiftForm/AutoAssign sheets
+│           │   └── swaps/        # SwapRequestCard (accept / decline / cancel)
+│           ├── features/         # schedule, my-shifts (+ SwapDrawer), swaps, summary, admin, auth, public (email links)
+│           ├── hooks/            # useMediaQuery, useIsDesktop
+│           ├── lib/              # api client, msal, auth (MSAL or e2e fake), queries, mutations, dates (pharmacy TZ)
 │           └── styles/index.css  # Tailwind 4 theme tokens, 44px `tap` spacing
 ```
+
+## Web app (Phase 4)
+
+| Route            | Who      | What                                                                                                                         |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `/schedule`      | everyone | Calendar (Month/Week on desktop, Day on phones) or agenda list; filters by tag, pharmacist, mine, understaffed               |
+| `/my-shifts`     | everyone | Upcoming assignments, co-workers, Swap drawer (valid options only), "Swapped (Locked)" badge, My swaps drawer with Cancel    |
+| `/swaps`         | everyone | Received (Accept/Decline), Sent (Cancel), History                                                                            |
+| `/summary`       | everyone | Seats filled/open per tag, own counts; admins also see every pharmacist's tag balance                                        |
+| `/admin`         | ADMIN    | Personnel (table on desktop, cards on phones; add/edit/deactivate/delete; CSV/XLSX import with dry run) and shift tags       |
+| `/swaps/respond` | anyone   | Email-link landing page: shows the request, changes it only when the button is pressed (no sign-in, token is the credential) |
+
+Admins also get **New shift** (single or recurring), shift editing (this shift or this and later in the series),
+staffing from the shift sheet, and **Auto-assign** (preview with the resulting balance, then confirm).
+
+- **Responsive rules**: below 768px the app uses a bottom tab bar, the agenda list by default, and bottom
+  sheets (vaul) for every dialog; at 768px and up it uses a collapsible sidebar, the calendar grid and
+  centred dialogs. Every interactive element is at least 44×44px; inputs use 16px text on phones so iOS
+  doesn't zoom.
+- **Time zone**: all dates are shown and picked in `VITE_APP_TIMEZONE` (must equal the API's
+  `APP_TIMEZONE`), so a phone set to another zone still shows 08:00–16:00 for the Morning Shift.
+- **Sign-in**: MSAL redirect flow on phones and installed PWAs (popups are unreliable there), popup with
+  redirect fallback on desktop. Tokens are cached in localStorage and refreshed silently.
+- **Data**: TanStack Query; every mutation refreshes shifts, my assignments, swaps and the summary.
+- **Local end-to-end mode**: `vite --mode e2e` replaces MSAL with a fake sign-in that only a test API
+  harness (using `createApp({ verifyToken })` with test tokens) accepts. Production builds never include it.
 
 ## Data model
 
@@ -276,4 +303,4 @@ reported back as unfilled rather than silently skipped.
 1. **Architecture, PWA setup, schema** (done)
 2. **Backend core and auth** (done): Entra ID middleware, RBAC, Personnel CRUD + import
 3. **Shift engine, fair scheduler, swap engine, emails, cron** (done)
-4. Mobile-first frontend
+4. **Mobile-first frontend** (done): see [Web app](#web-app-phase-4)

@@ -1,27 +1,90 @@
-import { useRegisterSW } from 'virtual:pwa-register/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { AppShell } from '@/components/layout/AppShell';
+import { Spinner } from '@/components/ui/misc';
+import { AccessDenied, SignInPage } from '@/features/auth/SignInPage';
+import { MyShiftsPage } from '@/features/my-shifts/MyShiftsPage';
+import { SwapRespondPage } from '@/features/public/SwapRespondPage';
+import { SchedulePage } from '@/features/schedule/SchedulePage';
+import { SummaryPage } from '@/features/summary/SummaryPage';
+import { SwapsPage } from '@/features/swaps/SwapsPage';
+import { ApiError, errorMessage } from '@/lib/api';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { useMe } from '@/lib/queries';
+import { queryClient } from '@/lib/queryClient';
+import { UpdatePrompt } from './UpdatePrompt';
 
-// Phase 1 shell: confirms Tailwind and the PWA service worker are wired up.
-// Phase 4 replaces this with the MSAL provider, router and navigation shell.
+const AdminPage = lazy(() =>
+  import('@/features/admin/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
+
 export function App() {
-  const {
-    needRefresh: [needRefresh],
-    updateServiceWorker,
-  } = useRegisterSW();
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Email Accept/Decline links work without signing in. */}
+            <Route path="/swaps/respond" element={<SwapRespondPage />} />
+            {/* MSAL finishes the redirect sign-in before the app renders. */}
+            <Route path="/auth/callback" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<SignedInApp />} />
+          </Routes>
+        </BrowserRouter>
+        <Toaster position="top-center" richColors closeButton />
+        <UpdatePrompt />
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+function SignedInApp() {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) return <SignInPage />;
+  return <RosterGate />;
+}
+
+/** Signed in to Entra ID, but also needs an active record on the pharmacy roster. */
+function RosterGate() {
+  const me = useMe();
+  if (me.isPending) return <Spinner className="min-h-dvh" label="Signing in" />;
+  if (me.error) {
+    const denied =
+      me.error instanceof ApiError && (me.error.status === 401 || me.error.status === 403);
+    return (
+      <AccessDenied
+        message={
+          denied ? errorMessage(me.error) : `Couldn’t reach the server: ${errorMessage(me.error)}`
+        }
+      />
+    );
+  }
+  const isAdmin = me.data.role === 'ADMIN';
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center">
-      <img src="/icons/icon.svg" alt="" className="size-16" />
-      <h1 className="text-2xl font-semibold md:text-3xl">RX Shift Manager</h1>
-      <p className="text-muted-foreground">Pharmacy on-duty scheduling</p>
-      {needRefresh && (
-        <button
-          type="button"
-          onClick={() => void updateServiceWorker(true)}
-          className="min-h-tap rounded-lg bg-primary px-4 text-primary-foreground"
-        >
-          Update available, reload
-        </button>
-      )}
-    </main>
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<Navigate to="/schedule" replace />} />
+        <Route path="schedule" element={<SchedulePage />} />
+        <Route path="my-shifts" element={<MyShiftsPage />} />
+        <Route path="swaps" element={<SwapsPage />} />
+        <Route path="summary" element={<SummaryPage />} />
+        <Route
+          path="admin"
+          element={
+            isAdmin ? (
+              <Suspense fallback={<Spinner />}>
+                <AdminPage />
+              </Suspense>
+            ) : (
+              <Navigate to="/schedule" replace />
+            )
+          }
+        />
+        <Route path="*" element={<Navigate to="/schedule" replace />} />
+      </Route>
+    </Routes>
   );
 }
