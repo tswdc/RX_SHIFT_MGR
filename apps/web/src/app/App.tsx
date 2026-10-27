@@ -60,14 +60,21 @@ function RosterGate() {
     );
   }
   const isAdmin = me.data.role === 'ADMIN';
+  const worksShifts = me.data.worksShifts;
 
   return (
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/schedule" replace />} />
         <Route path="schedule" element={<SchedulePage />} />
-        <Route path="my-shifts" element={<MyShiftsPage />} />
-        <Route path="swaps" element={<SwapsPage />} />
+        <Route
+          path="my-shifts"
+          element={worksShifts ? <MyShiftsPage /> : <Navigate to="/schedule" replace />}
+        />
+        <Route
+          path="swaps"
+          element={worksShifts ? <SwapsPage /> : <Navigate to="/schedule" replace />}
+        />
         <Route path="summary" element={<SummaryPage />} />
         <Route
           path="admin"

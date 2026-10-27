@@ -20,6 +20,8 @@ export const createPersonnelSchema = z.object({
   email: emailSchema,
   fullName: fullNameSchema,
   role: roleSchema.default('PHARMACY'),
+  /** Only meaningful for admins; pharmacy staff always work shifts. Defaults to false for admins. */
+  worksShifts: z.boolean().optional(),
   isActive: z.boolean().default(true),
 });
 export type CreatePersonnelInput = z.input<typeof createPersonnelSchema>;
@@ -29,6 +31,7 @@ export const updatePersonnelSchema = z
     email: emailSchema,
     fullName: fullNameSchema,
     role: roleSchema,
+    worksShifts: z.boolean(),
     isActive: z.boolean(),
   })
   .partial()
@@ -61,6 +64,19 @@ export const personnelImportRowSchema = z.object({
     .default('PHARMACY')
     .transform((value) => (value === '' ? 'PHARMACY' : value))
     .pipe(roleSchema),
+  /** Blank = default (pharmacy staff yes, new admins no, existing admins unchanged). */
+  worksShifts: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .transform((value, ctx) => {
+      if (value === '') return undefined;
+      if (['yes', 'y', 'true', '1'].includes(value)) return true;
+      if (['no', 'n', 'false', '0'].includes(value)) return false;
+      ctx.addIssue({ code: 'custom', message: 'worksShifts must be yes or no' });
+      return z.NEVER;
+    })
+    .optional(),
 });
 export type PersonnelImportRow = z.output<typeof personnelImportRowSchema>;
 
@@ -69,6 +85,8 @@ export interface PersonnelDto {
   email: string;
   fullName: string;
   role: z.output<typeof roleSchema>;
+  /** Whether this person works pharmacy shifts (always true for PHARMACY). */
+  worksShifts: boolean;
   isActive: boolean;
   /** True once the person has signed in and is linked to their Entra ID account. */
   isLinked: boolean;
@@ -82,6 +100,7 @@ export interface CoworkerDto {
   fullName: string;
   email: string;
   role: z.output<typeof roleSchema>;
+  worksShifts: boolean;
 }
 
 export interface PersonnelImportRowError {

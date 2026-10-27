@@ -32,7 +32,7 @@ export async function autoAssign(
         include: { assignments: { select: { userId: true } } },
       });
       const candidates = await tx.user.findMany({
-        where: { isActive: true, role: 'PHARMACY' },
+        where: { isActive: true, worksShifts: true },
         select: { id: true, fullName: true, email: true },
       });
       const tags = await tx.shiftTag.findMany({ select: { id: true, name: true } });

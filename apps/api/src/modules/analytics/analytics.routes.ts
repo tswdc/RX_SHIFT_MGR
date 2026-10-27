@@ -83,7 +83,7 @@ analyticsRouter.get('/summary', async (req, res) => {
 
   if (user.role === 'ADMIN') {
     const pharmacists = await prisma.user.findMany({
-      where: { OR: [{ isActive: true, role: 'PHARMACY' }, { id: { in: [...perUser.keys()] } }] },
+      where: { OR: [{ isActive: true, worksShifts: true }, { id: { in: [...perUser.keys()] } }] },
       select: { id: true, fullName: true },
       orderBy: { fullName: 'asc' },
     });

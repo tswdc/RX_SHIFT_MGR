@@ -127,6 +127,34 @@ describe('personnel import', () => {
     const res = await api().get('/api/personnel/import/template').set('Authorization', admin.auth);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/csv/);
-    expect(res.text.split('\n')[0]).toBe('email,fullName,role');
+    expect(res.text.split('\n')[0]).toBe('email,fullName,role,worksShifts');
+  });
+});
+
+describe('personnel import: worksShifts', () => {
+  it('reads the optional worksShifts column for admins', async () => {
+    const res = await upload(
+      [
+        'email,fullName,role,worksShifts',
+        'both@pharmacy.test,Both,ADMIN,yes',
+        'only@pharmacy.test,Only Admin,ADMIN,',
+        'pharm@pharmacy.test,Pharm,PHARMACY,no',
+      ].join('\n'),
+      'staff.csv',
+    );
+    expect(res.status).toBe(200);
+    const rows = await prisma.user.findMany({ orderBy: { email: 'asc' } });
+    const flag = (email: string) => rows.find((u) => u.email === email)?.worksShifts;
+    expect(flag('both@pharmacy.test')).toBe(true);
+    expect(flag('only@pharmacy.test')).toBe(false);
+    expect(flag('pharm@pharmacy.test')).toBe(true);
+  });
+
+  it('rejects an unreadable worksShifts value', async () => {
+    const res = await upload(
+      'email,fullName,role,worksShifts\nx@pharmacy.test,X,ADMIN,maybe\n',
+      'staff.csv',
+    );
+    expect(res.status).toBe(422);
   });
 });
