@@ -221,6 +221,16 @@ code, checks that the consenting account's `oid` is the signed-in user's, stores
 the refresh token in the vault and redirects to `/my-shifts?mailConsent=…`.
 `GET /api/mail-consent` is the status the banner reads; `DELETE` disconnects.
 
+Connecting is automatic after sign-in: when a user who may connect has no
+stored token, the web app starts the flow once per tab with `silent: true`
+(`prompt=none`, no Microsoft UI). With tenant-wide admin consent for the
+delegated permissions this finishes without any screen. If Microsoft needs the
+user (`interaction_required` / `consent_required` / `login_required`), the app
+shows the consent screen once per user and browser; after that, or if they
+decline, the banner's Connect button remains. A revoked token is never
+reconnected automatically: the Reconnect banner stays until the user acts.
+`returnTo` (an app path) brings the user back to the page they were on.
+
 ## Repository layout
 
 npm workspaces monorepo. `@rx/shared` ships TypeScript source and is compiled
