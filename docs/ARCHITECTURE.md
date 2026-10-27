@@ -176,9 +176,19 @@ which writes one `EmailNotificationLog` row per message and picks a provider:
    `POST /v1.0/me/sendMail` (`@microsoft/microsoft-graph-client`).
 2. **System notices** (reminders, expiry, new assignments, the colleague's own
    confirmation, cancellations caused by schedule changes) have no sender and
-   use the system providers from `EMAIL_TRANSPORT`: app-only Graph from
-   `GRAPH_SENDER_MAILBOX` then SMTP (`graph`), SMTP only (`smtp`), or a logger
-   (`log`). The cron workers never load a user token.
+   use the system providers from `EMAIL_TRANSPORT`:
+   - `graph_admin`: from the mailbox of an admin who connected it in the app
+     (`SYSTEM_MAIL_ADMIN_EMAIL`, or any active admin with a valid token, most
+     recently refreshed first; revoked ones are skipped and flagged for
+     re-consent), then SMTP if `SMTP_HOST` is set. With no admin and no SMTP
+     the row is logged FAILED and retried on the next run. The log records the
+     sending admin as `senderUserId` and their address in `providerMessageId`.
+   - `graph`: app-only Graph from `GRAPH_SENDER_MAILBOX`, then SMTP.
+   - `smtp`: SMTP only. `log`: a logger.
+
+   Only the admin's token is used for system mail; a pharmacist's token is
+   only ever used for their own swap mail.
+
 3. **Fallback.** If the sender never connected, Graph keeps failing, or the
    token is unusable, the system provider sends it with `Reply-To` set to the
    pharmacist and a notice at the top. When Entra ID answers `invalid_grant`

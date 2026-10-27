@@ -44,6 +44,7 @@ describe('mailbox consent', () => {
     const res = await api().get('/api/mail-consent').set('Authorization', alice.auth);
     expect(res.body).toEqual({
       enabled: true,
+      systemSender: false,
       connected: false,
       reconnectRequired: false,
       lastRefreshedAt: null,
