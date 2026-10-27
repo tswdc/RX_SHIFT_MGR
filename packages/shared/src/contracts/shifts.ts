@@ -1,0 +1,164 @@
+import { z } from 'zod';
+import {
+  booleanQuerySchema,
+  dateRangeSchema,
+  headcountSchema,
+  hexColorSchema,
+  localDateSchema,
+  timeOfDaySchema,
+} from './common';
+
+// ---------------------------------------------------------------------------
+// Shift tags
+// ---------------------------------------------------------------------------
+
+export const shiftTagSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  colorCode: hexColorSchema,
+  defaultStartTime: timeOfDaySchema,
+  defaultEndTime: timeOfDaySchema,
+  defaultRequiredStaff: headcountSchema.default(1),
+});
+export const createShiftTagSchema = shiftTagSchema.refine(
+  (tag) => tag.defaultStartTime !== tag.defaultEndTime,
+  { message: 'Start and end time must differ', path: ['defaultEndTime'] },
+);
+export const updateShiftTagSchema = shiftTagSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+
+export interface ShiftTagDto {
+  id: string;
+  name: string;
+  colorCode: string;
+  defaultStartTime: string;
+  defaultEndTime: string;
+  defaultRequiredStaff: number;
+}
+
+// ---------------------------------------------------------------------------
+// Shifts
+// ---------------------------------------------------------------------------
+
+/**
+ * Create one shift on a local date. Start/end default to the tag's times and
+ * headcount to the tag's defaultRequiredStaff. An end time at or before the
+ * start time means the shift ends on the next day.
+ */
+export const createShiftSchema = z.object({
+  tagId: z.uuid(),
+  date: localDateSchema,
+  startTime: timeOfDaySchema.optional(),
+  endTime: timeOfDaySchema.optional(),
+  requiredStaffCount: headcountSchema.optional(),
+  notes: z.string().trim().max(2000).optional(),
+});
+
+export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const; // 0 = Sunday
+
+/** Clone a shift slot onto every selected weekday in a date range (one recurrence group). */
+export const createRecurringShiftsSchema = z
+  .object({
+    tagId: z.uuid(),
+    startDate: localDateSchema,
+    endDate: localDateSchema,
+    daysOfWeek: z
+      .array(z.number().int().min(0).max(6))
+      .min(1, 'Pick at least one weekday')
+      .default([...WEEKDAYS]),
+    startTime: timeOfDaySchema.optional(),
+    endTime: timeOfDaySchema.optional(),
+    requiredStaffCount: headcountSchema.optional(),
+    notes: z.string().trim().max(2000).optional(),
+  })
+  .refine((v) => v.startDate <= v.endDate, {
+    message: 'startDate must not be after endDate',
+    path: ['endDate'],
+  })
+  .refine((v) => (Date.parse(v.endDate) - Date.parse(v.startDate)) / 86_400_000 < 366, {
+    message: 'A recurring series is limited to one year',
+    path: ['endDate'],
+  });
+
+export const updateShiftSchema = z
+  .object({
+    tagId: z.uuid(),
+    date: localDateSchema,
+    startTime: timeOfDaySchema,
+    endTime: timeOfDaySchema,
+    requiredStaffCount: headcountSchema,
+    notes: z.string().trim().max(2000).nullable(),
+  })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+
+/** Edit every shift of a recurring series that starts on or after `fromDate` (default: today). */
+export const updateSeriesSchema = z
+  .object({
+    fromDate: localDateSchema.optional(),
+    tagId: z.uuid().optional(),
+    startTime: timeOfDaySchema.optional(),
+    endTime: timeOfDaySchema.optional(),
+    requiredStaffCount: headcountSchema.optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+  })
+  .refine(
+    ({ fromDate: _fromDate, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
+    'Provide at least one field to update',
+  )
+  .refine((v) => (v.startTime === undefined) === (v.endTime === undefined), {
+    message: 'Change startTime and endTime together',
+    path: ['endTime'],
+  });
+
+export const deleteSeriesQuerySchema = z.object({ fromDate: localDateSchema.optional() });
+
+export const listShiftsQuerySchema = dateRangeSchema(62).and(
+  z.object({
+    tagId: z.uuid().optional(),
+    userId: z.uuid().optional(),
+    mine: booleanQuerySchema.optional(),
+    understaffed: booleanQuerySchema.optional(),
+  }),
+);
+
+export const assignUserSchema = z.object({ userId: z.uuid() });
+
+export type StaffingStatus = 'UNDERSTAFFED' | 'FULLY_STAFFED';
+
+export interface ShiftAssignmentDto {
+  id: string;
+  userId: string;
+  fullName: string;
+  isSwapped: boolean;
+  swappedFromUserId: string | null;
+  /** True while a PENDING swap request involves this assignment. */
+  hasPendingSwap: boolean;
+  assignedAt: string;
+}
+
+export interface ShiftDto {
+  id: string;
+  tag: Pick<ShiftTagDto, 'id' | 'name' | 'colorCode'>;
+  startTime: string;
+  endTime: string;
+  requiredStaffCount: number;
+  assignedCount: number;
+  staffingStatus: StaffingStatus;
+  recurrenceGroupId: string | null;
+  notes: string | null;
+  assignments: ShiftAssignmentDto[];
+}
+
+export interface MyAssignmentDto {
+  id: string;
+  isSwapped: boolean;
+  swappedFromUserId: string | null;
+  /** Can this assignment be offered in a new swap right now? */
+  canSwap: boolean;
+  /** Why not, when canSwap is false. */
+  swapBlockedReason: string | null;
+  pendingSwapRequestId: string | null;
+  shift: Omit<ShiftDto, 'assignments'> & { coworkers: { userId: string; fullName: string }[] };
+}
