@@ -1,0 +1,181 @@
+// RX Shift Manager: PostgreSQL schema.
+//
+// The Shift slot (time window + headcount) is decoupled from the individual
+// pharmacist ShiftAssignment rows. Business rules that must hold even if the
+// API is bypassed are additionally enforced by CHECK constraints, partial
+// unique indexes and triggers in prisma/migrations/*_init/migration.sql
+// (Prisma's schema language cannot express those). Each such rule is noted
+// next to the model it protects.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  PHARMACY
+}
+
+enum SwapStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+}
+
+/// A member of staff, matched to an Entra ID (Azure AD) identity on sign-in.
+model User {
+  id              String   @id @default(uuid()) @db.Uuid
+  /// Entra ID `oid` claim. Null until the user's first sign-in when the record
+  /// was created by an admin or by bulk import; linked by email on first login.
+  azureAdObjectId String?  @unique
+  /// Stored lower-cased by the API; uniqueness is also enforced
+  /// case-insensitively by the "User_email_lower_key" index.
+  email           String   @unique @db.VarChar(320)
+  fullName        String   @db.VarChar(200)
+  role            Role     @default(PHARMACY)
+  /// Deactivated users cannot sign in and are never picked by the auto-scheduler.
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  assignments               ShiftAssignment[]  @relation("AssignmentUser")
+  swappedFromAssignments    ShiftAssignment[]  @relation("AssignmentSwappedFrom")
+  swapRequestsSent          ShiftSwapRequest[] @relation("SwapRequester")
+  swapRequestsReceived      ShiftSwapRequest[] @relation("SwapTarget")
+
+  @@index([role, isActive])
+}
+
+/// A category of shift ("Morning Shift", "Evening Shift") with defaults used
+/// when an admin creates shifts. Fair auto-assignment balances counts per tag.
+///
+/// DB rules: colorCode is "#RRGGBB"; default times are "HH:MM";
+/// defaultRequiredStaff >= 1.
+model ShiftTag {
+  id                   String   @id @default(uuid()) @db.Uuid
+  name                 String   @unique @db.VarChar(100)
+  colorCode            String   @db.Char(7)
+  /// Local wall-clock time "HH:MM" in the organization's timezone (APP_TIMEZONE).
+  defaultStartTime     String   @db.Char(5)
+  /// Local wall-clock time "HH:MM". May be earlier than the start time for
+  /// shifts that run past midnight.
+  defaultEndTime       String   @db.Char(5)
+  defaultRequiredStaff Int      @default(1)
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(3)
+
+  shifts Shift[]
+}
+
+/// A schedulable time slot that needs `requiredStaffCount` pharmacists.
+///
+/// DB rules: endTime > startTime; requiredStaffCount >= 1 and never below the
+/// number of current assignments (trigger).
+model Shift {
+  id                 String   @id @default(uuid()) @db.Uuid
+  tagId              String   @db.Uuid
+  startTime          DateTime @db.Timestamptz(3)
+  endTime            DateTime @db.Timestamptz(3)
+  /// Headcount for this specific shift, entered by an admin or copied from
+  /// ShiftTag.defaultRequiredStaff when the shift is created.
+  requiredStaffCount Int
+  /// Shared by every Shift cloned from the same recurring-schedule request, so
+  /// the series can be edited or deleted together.
+  recurrenceGroupId  String?  @db.Uuid
+  notes              String?  @db.Text
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  /// Restrict: a tag that is still in use cannot be deleted.
+  tag         ShiftTag          @relation(fields: [tagId], references: [id], onDelete: Restrict)
+  assignments ShiftAssignment[]
+
+  @@index([startTime, endTime])
+  @@index([tagId, startTime])
+  @@index([recurrenceGroupId])
+}
+
+/// One pharmacist occupying one seat on one Shift.
+///
+/// DB rules:
+/// - a pharmacist appears at most once per shift (@@unique below);
+/// - inserts cannot exceed the shift's requiredStaffCount (trigger, row-locks the shift);
+/// - a pharmacist cannot hold two time-overlapping assignments (deferred
+///   constraint trigger, checked at commit so a two-row swap can pass through
+///   an intermediate state);
+/// - once isSwapped is true it can never be reset, and the assignee of a
+///   swapped assignment can never change again (one-level swap lock, trigger).
+model ShiftAssignment {
+  id                String   @id @default(uuid()) @db.Uuid
+  shiftId           String   @db.Uuid
+  userId            String   @db.Uuid
+  /// Set on both assignments when a swap is accepted; a swapped assignment can
+  /// never be swapped again.
+  isSwapped         Boolean  @default(false)
+  /// The original assignee before the swap (audit trail).
+  swappedFromUserId String?  @db.Uuid
+  /// Set by the reminder worker once the 24-hour reminder email has gone out;
+  /// reset to false when the assignee changes through a swap.
+  reminderSent      Boolean  @default(false)
+  assignedAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  shift           Shift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  /// Restrict: users with assignment history are deactivated rather than deleted;
+  /// the API removes their future assignments first when an admin deletes them.
+  user            User  @relation("AssignmentUser", fields: [userId], references: [id], onDelete: Restrict)
+  swappedFromUser User? @relation("AssignmentSwappedFrom", fields: [swappedFromUserId], references: [id], onDelete: SetNull)
+
+  swapRequestsAsRequester ShiftSwapRequest[] @relation("SwapRequesterAssignment")
+  swapRequestsAsTarget    ShiftSwapRequest[] @relation("SwapTargetAssignment")
+
+  @@unique([shiftId, userId])
+  @@index([userId])
+  @@index([reminderSent, shiftId])
+}
+
+/// A proposal to exchange two ShiftAssignments on different shifts.
+///
+/// DB rules: the two assignments differ, the two users differ, and an
+/// assignment can be the requester side of at most one PENDING request and the
+/// target side of at most one PENDING request (partial unique indexes). The API
+/// additionally rejects an assignment that is pending on either side.
+model ShiftSwapRequest {
+  id                    String     @id @default(uuid()) @db.Uuid
+  requesterAssignmentId String     @db.Uuid
+  targetAssignmentId    String     @db.Uuid
+  requesterId           String     @db.Uuid
+  targetUserId          String     @db.Uuid
+  status                SwapStatus @default(PENDING)
+  /// SHA-256 hex digest of the single-use token embedded in the target user's
+  /// Accept/Decline email links (the raw token is only ever sent by email).
+  /// Set to null when the request leaves PENDING, which invalidates the links.
+  actionToken           String?    @unique @db.Char(64)
+  /// Last moment the request can be accepted: 24 hours before the earlier of
+  /// the two shifts' start times. Pending requests past this become EXPIRED.
+  expiresAt             DateTime   @db.Timestamptz(3)
+  createdAt             DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime   @updatedAt @db.Timestamptz(3)
+  /// When the target user accepted or declined.
+  respondedAt           DateTime?  @db.Timestamptz(3)
+  /// When the requester cancelled.
+  cancelledAt           DateTime?  @db.Timestamptz(3)
+
+  requesterAssignment ShiftAssignment @relation("SwapRequesterAssignment", fields: [requesterAssignmentId], references: [id], onDelete: Cascade)
+  targetAssignment    ShiftAssignment @relation("SwapTargetAssignment", fields: [targetAssignmentId], references: [id], onDelete: Cascade)
+  requester           User            @relation("SwapRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  targetUser          User            @relation("SwapTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, status])
+  @@index([targetUserId, status])
+  @@index([status, expiresAt])
+  @@index([requesterAssignmentId])
+  @@index([targetAssignmentId])
+}

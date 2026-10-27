@@ -1,0 +1,40 @@
+{
+  "name": "rx-shift-mgr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mobile-first on-duty shift management PWA for pharmacies: multi-pharmacist shifts, fair auto-scheduling and one-level shift swaps.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "npm@10.9.4",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm:dev -w @rx/api\" \"npm:dev -w @rx/web\"",
+    "build": "npm run build -w @rx/api && npm run build -w @rx/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate -w @rx/api",
+    "db:migrate": "npm run db:migrate -w @rx/api",
+    "db:deploy": "npm run db:deploy -w @rx/api",
+    "db:seed": "npm run db:seed -w @rx/api",
+    "db:studio": "npm run db:studio -w @rx/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.0.6",
+    "eslint": "^10.13.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1"
+  }
+}
