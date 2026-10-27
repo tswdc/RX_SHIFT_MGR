@@ -9,6 +9,7 @@ import { getTokenCipher, SecretDecryptionError } from '../../lib/crypto.service'
 import { conflict } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { prisma } from '../../lib/prisma';
+import { parseInput } from '../../lib/validation';
 import { currentUser } from '../../middleware/requireRole';
 
 /**
@@ -27,12 +28,22 @@ import { currentUser } from '../../middleware/requireRole';
 const COOKIE = 'rx_mail_consent';
 const STATE_CONTEXT = 'mail-consent-state';
 const STATE_TTL_MS = 10 * 60_000;
+/** A same-origin app path: no scheme, host, query or `//`. */
+const RETURN_TO = /^\/(?!\/)[A-Za-z0-9\-_/]*$/;
+
+const startSchema = z.object({
+  /** Try without any Microsoft UI (automatic connect after sign-in). */
+  silent: z.boolean().default(false),
+  returnTo: z.string().regex(RETURN_TO).default('/my-shifts'),
+});
 
 const stateSchema = z.object({
   userId: z.uuid(),
   nonce: z.string().min(1),
   verifier: z.string().min(43),
   expiresAt: z.number().int(),
+  /** App path to return to afterwards. */
+  returnTo: z.string().regex(RETURN_TO).default('/my-shifts'),
 });
 type ConsentState = z.infer<typeof stateSchema>;
 
@@ -43,7 +54,7 @@ const cookieOptions = (): CookieOptions => ({
   path: '/api/mail-consent',
 });
 
-export function sealState(state: ConsentState): string {
+export function sealState(state: z.input<typeof stateSchema>): string {
   const { iv, authTag, ciphertext } = getTokenCipher().encrypt(
     JSON.stringify(state),
     STATE_CONTEXT,
@@ -95,6 +106,7 @@ mailConsentRouter.post('/start', async (req, res) => {
   if (!canConnectMailbox(user.role)) {
     throw conflict('Sending email from your own mailbox is not turned on for this pharmacy');
   }
+  const { silent, returnTo } = parseInput(startSchema, req.body ?? {});
   const adapter = getMailAuthAdapter();
   const { verifier, challenge } = await adapter.createPkcePair();
   const nonce = randomBytes(32).toString('base64url');
@@ -103,6 +115,7 @@ mailConsentRouter.post('/start', async (req, res) => {
     nonce,
     verifier,
     expiresAt: Date.now() + STATE_TTL_MS,
+    returnTo,
   });
   res.cookie(COOKIE, nonce, { ...cookieOptions(), maxAge: STATE_TTL_MS });
   const body: MailConsentStartDto = {
@@ -110,6 +123,7 @@ mailConsentRouter.post('/start', async (req, res) => {
       state,
       codeChallenge: challenge,
       loginHint: user.email,
+      ...(silent && { prompt: 'none' as const }),
     }),
   };
   res.json(body);
@@ -134,9 +148,12 @@ const callbackSchema = z.object({
   error: z.string().optional(),
 });
 
-function finish(res: Response, outcome: MailConsentOutcome): void {
+/** Entra ID errors meaning "this needs the user": sign-in or consent screen. */
+const NEEDS_INTERACTION = new Set(['interaction_required', 'login_required', 'consent_required']);
+
+function finish(res: Response, outcome: MailConsentOutcome, returnTo = '/my-shifts'): void {
   res.clearCookie(COOKIE, cookieOptions());
-  const target = new URL('/my-shifts', env.APP_BASE_URL);
+  const target = new URL(returnTo, env.APP_BASE_URL);
   target.searchParams.set('mailConsent', outcome);
   res.redirect(303, target.toString());
 }
@@ -145,21 +162,27 @@ publicMailConsentRouter.get('/', async (req, res) => {
   const query = callbackSchema.safeParse(req.query);
   if (!query.success) return finish(res, 'error');
   const { code, state: rawState, error } = query.data;
-  if (error) return finish(res, error === 'access_denied' ? 'denied' : 'error');
-  if (!code || !rawState) return finish(res, 'error');
+  const state = rawState ? openState(rawState) : null;
+  // An unverified state may still pick the return page: it is a validated app path.
+  const back = (outcome: MailConsentOutcome) => finish(res, outcome, state?.returnTo);
 
-  const state = openState(rawState);
+  if (error) {
+    if (error === 'access_denied') return back('denied');
+    return back(NEEDS_INTERACTION.has(error) ? 'interaction_required' : 'error');
+  }
+  if (!code || !state) return back('error');
+
   const cookie = (req.cookies as Record<string, string | undefined>)[COOKIE];
-  if (!state || state.expiresAt < Date.now() || !cookie || !sameNonce(cookie, state.nonce)) {
-    logger.warn('Mail consent callback with an invalid, expired or unbound state');
-    return finish(res, 'error');
+  if (state.expiresAt < Date.now() || !cookie || !sameNonce(cookie, state.nonce)) {
+    logger.warn('Mail consent callback with an expired or unbound state');
+    return back('error');
   }
 
   const user = await prisma.user.findUnique({
     where: { id: state.userId },
     select: { id: true, isActive: true, azureAdObjectId: true },
   });
-  if (!user?.isActive || !user.azureAdObjectId) return finish(res, 'error');
+  if (!user?.isActive || !user.azureAdObjectId) return back('error');
 
   try {
     const grant = await getMailAuthAdapter().redeemAuthorizationCode({
@@ -168,17 +191,17 @@ publicMailConsentRouter.get('/', async (req, res) => {
     });
     if (grant.objectId !== user.azureAdObjectId) {
       logger.warn({ userId: user.id }, 'Mail consent completed by a different Microsoft account');
-      return finish(res, 'mismatch');
+      return back('mismatch');
     }
     await getTokenVault().store(user.id, grant);
     logger.info({ userId: user.id, scope: grant.scope }, 'Delegated mail connected');
-    return finish(res, 'connected');
+    return back('connected');
   } catch (err) {
     if (!(err instanceof DelegatedGrantError)) throw err;
     logger.warn(
       { userId: user.id, code: err.code, err: err.message },
       'Mail consent code exchange failed',
     );
-    return finish(res, 'error');
+    return back('error');
   }
 });

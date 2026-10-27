@@ -1,17 +1,21 @@
-import type { MailConsentOutcome, MailConsentStartDto } from '@rx/shared';
+import type { MailConsentOutcome, MailConsentStartDto, MailConsentStartRequest } from '@rx/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Mail, MailWarning, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { api, errorMessage } from '@/lib/api';
-import { keys, useMailConnection } from '@/lib/queries';
+import { keys, useMailConnection, useMe } from '@/lib/queries';
 
 const DISMISS_KEY = 'mail-connect-dismissed';
+/** Per browser tab: the silent attempt after sign-in has been made. */
+const SILENT_TRIED_KEY = 'mail-connect-silent-tried';
+/** Per user and browser: the automatic consent screen has been shown once. */
+const interactiveTriedKey = (userId: string) => `mail-connect-interactive-tried:${userId}`;
 
-const OUTCOME_MESSAGES: Record<MailConsentOutcome, { ok: boolean; text: string }> = {
-  connected: { ok: true, text: 'Your mailbox is connected. Swap emails now come from you.' },
+const OUTCOME_MESSAGES: Partial<Record<MailConsentOutcome, { ok: boolean; text: string }>> = {
+  connected: { ok: true, text: 'Your mailbox is connected.' },
   denied: { ok: false, text: 'Mailbox access was not granted.' },
   mismatch: {
     ok: false,
@@ -20,29 +24,69 @@ const OUTCOME_MESSAGES: Record<MailConsentOutcome, { ok: boolean; text: string }
   error: { ok: false, text: 'Couldn’t connect your mailbox. Please try again.' },
 };
 
-function readDismissed(): boolean {
+function storageGet(storage: () => Storage, key: string): string | null {
   try {
-    return localStorage.getItem(DISMISS_KEY) === '1';
+    return storage().getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
 
+function storageSet(storage: () => Storage, key: string): void {
+  try {
+    storage().setItem(key, '1');
+  } catch {
+    // storage unavailable (private mode): the attempt may repeat, which is harmless
+  }
+}
+
+const local = () => localStorage;
+const session = () => sessionStorage;
+
+/** Paths the API accepts as returnTo; anything else falls back to its default. */
+const safePath = (path: string) => (/^\/(?!\/)[A-Za-z0-9\-_/]*$/.test(path) ? path : undefined);
+
+async function startConsent(request: MailConsentStartRequest): Promise<void> {
+  const { authorizeUrl } = await api.post<MailConsentStartDto>('/mail-consent/start', request);
+  window.location.assign(authorizeUrl);
+}
+
 /**
- * Asks pharmacists to connect their Microsoft 365 mailbox so swap emails are
- * sent from them, and insists (no dismiss) when Microsoft revoked a previous
- * connection. Also reports the result of the consent redirect.
+ * Connects the user's Microsoft 365 mailbox for sending mail as them.
+ *
+ * Automatic on first sign-in: once per tab it tries a silent connect (no
+ * Microsoft UI; succeeds when admin consent exists). If Microsoft needs the
+ * user, it shows the consent screen once per user and browser. After that, or
+ * if the user declines, the banner offers a manual Connect button, and it
+ * insists (no dismiss) on Reconnect when Microsoft revoked a connection.
  */
 export function MailConnectionBanner() {
   const { data } = useMailConnection();
+  const { data: me } = useMe();
   const queryClient = useQueryClient();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const [dismissed, setDismissed] = useState(readDismissed);
+  const [dismissed, setDismissed] = useState(() => storageGet(local, DISMISS_KEY) === '1');
   const [starting, setStarting] = useState(false);
+  const autoStarted = useRef(false);
 
   const outcome = params.get('mailConsent') as MailConsentOutcome | null;
+  const returnTo = safePath(location.pathname);
+
+  // Result of a consent redirect.
   useEffect(() => {
-    if (!outcome) return;
+    if (!outcome || !me) return;
+    if (
+      outcome === 'interaction_required' &&
+      !storageGet(local, interactiveTriedKey(me.id)) &&
+      !autoStarted.current
+    ) {
+      // The silent attempt needs the user: show Microsoft's consent screen once.
+      autoStarted.current = true;
+      storageSet(local, interactiveTriedKey(me.id));
+      void startConsent({ returnTo }).catch(() => undefined);
+      return;
+    }
     const message = OUTCOME_MESSAGES[outcome];
     if (message) {
       if (message.ok) toast.success(message.text);
@@ -56,7 +100,17 @@ export function MailConnectionBanner() {
       },
       { replace: true },
     );
-  }, [outcome, queryClient, setParams]);
+  }, [outcome, me, queryClient, setParams, returnTo]);
+
+  // First sign-in without a stored token: connect without a click.
+  useEffect(() => {
+    if (outcome || autoStarted.current || !data || !me) return;
+    if (!data.enabled || data.connected || data.reconnectRequired) return;
+    if (storageGet(session, SILENT_TRIED_KEY)) return;
+    autoStarted.current = true;
+    storageSet(session, SILENT_TRIED_KEY);
+    void startConsent({ silent: true, returnTo }).catch(() => undefined);
+  }, [outcome, data, me, returnTo]);
 
   if (!data?.enabled || data.connected) return null;
   const reconnect = data.reconnectRequired;
@@ -65,8 +119,7 @@ export function MailConnectionBanner() {
   const connect = async () => {
     setStarting(true);
     try {
-      const { authorizeUrl } = await api.post<MailConsentStartDto>('/mail-consent/start');
-      window.location.assign(authorizeUrl);
+      await startConsent({ returnTo });
     } catch (error) {
       toast.error(errorMessage(error));
       setStarting(false);
@@ -75,11 +128,7 @@ export function MailConnectionBanner() {
 
   const dismiss = () => {
     setDismissed(true);
-    try {
-      localStorage.setItem(DISMISS_KEY, '1');
-    } catch {
-      // storage unavailable (private mode): hide for this session only
-    }
+    storageSet(local, DISMISS_KEY);
   };
 
   const Icon = reconnect ? MailWarning : Mail;

@@ -18,6 +18,18 @@ export interface MailConnectionDto {
   lastRefreshedAt: string | null;
 }
 
+/** POST /api/mail-consent/start body. */
+export interface MailConsentStartRequest {
+  /**
+   * No Microsoft UI: succeeds only when consent already exists (e.g. admin
+   * consent) and the browser is signed in; otherwise returns
+   * `interaction_required`.
+   */
+  silent?: boolean;
+  /** App path to come back to (default /my-shifts). */
+  returnTo?: string;
+}
+
 /** POST /api/mail-consent/start */
 export interface MailConsentStartDto {
   /** Microsoft sign-in page to send the browser to. */
@@ -25,5 +37,11 @@ export interface MailConsentStartDto {
 }
 
 /** `?mailConsent=` on the page the consent flow returns to. */
-export const MAIL_CONSENT_OUTCOMES = ['connected', 'denied', 'mismatch', 'error'] as const;
+export const MAIL_CONSENT_OUTCOMES = [
+  'connected',
+  'denied',
+  'mismatch',
+  'interaction_required',
+  'error',
+] as const;
 export type MailConsentOutcome = (typeof MAIL_CONSENT_OUTCOMES)[number];
