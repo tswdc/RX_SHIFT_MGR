@@ -54,14 +54,11 @@ export async function initMsal(): Promise<void> {
 }
 
 /**
- * Popups are blocked or broken on iOS Safari, Android Chrome and installed
- * PWAs, so those always use the full-page redirect flow.
+ * Popups are blocked or unreliable in iOS Safari and Android Chrome, so phones
+ * and tablets always use the full-page redirect flow.
  */
 export function shouldUseRedirect(): boolean {
-  const standalone =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const mobile =
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
-  return standalone || mobile || window.matchMedia('(max-width: 767px)').matches;
+  return mobile || window.matchMedia('(max-width: 767px)').matches;
 }
