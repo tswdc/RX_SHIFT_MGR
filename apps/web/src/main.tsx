@@ -10,7 +10,36 @@ const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element #root not found');
 const root = createRoot(rootElement);
 
+/**
+ * Microsoft sends every sign-in response (redirect, popup and the hidden
+ * iframe used for silent renewal) to the redirect URI. MSAL v5 expects that
+ * page to run only its redirect bridge, which hands the response to the main
+ * window (or, for a full-page redirect, stores it and returns to the page the
+ * sign-in started from). Booting the whole app there would consume the code.
+ */
+const isRedirectBridgePage = () =>
+  !config.fakeAuth && window.location.pathname === new URL(config.redirectUri).pathname;
+
+async function runRedirectBridge() {
+  try {
+    const { broadcastResponseToMainFrame } = await import('@azure/msal-browser/redirect-bridge');
+    await broadcastResponseToMainFrame();
+  } catch (error) {
+    console.error('Microsoft sign-in response could not be processed', error);
+    root.render(
+      <p style={{ padding: 24, fontFamily: 'system-ui' }}>
+        Sign-in didn’t complete: {error instanceof Error ? error.message : String(error)}.{' '}
+        <a href="/">Back to RX Shift Manager</a>
+      </p>,
+    );
+  }
+}
+
 async function start() {
+  if (isRedirectBridgePage()) {
+    await runRedirectBridge();
+    return;
+  }
   if (config.fakeAuth) {
     root.render(
       <StrictMode>
