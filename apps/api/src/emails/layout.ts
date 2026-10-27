@@ -33,9 +33,14 @@ const BUTTON_COLORS: Record<NonNullable<EmailButton['variant']>, { bg: string; f
   danger: { bg: '#B91C1C', fg: '#FFFFFF' },
 };
 
+/** Where applyNotice() inserts a system notice; invisible when unused. */
+export const NOTICE_MARKER = '<!--rx:notice-->';
+
 /**
  * Single-column, table-based layout that renders in Outlook, Gmail and mobile
- * clients. Buttons are full-width blocks at least 48px tall for thumbs.
+ * clients. Every style is inline. Buttons are "bulletproof" (a coloured table
+ * cell wrapping a padded link, so the whole block is tappable) and full-width,
+ * 48px tall: above the 44x44px minimum touch target.
  */
 export function renderEmail(content: EmailContent): { html: string; text: string } {
   const details = content.details?.length
@@ -56,7 +61,11 @@ export function renderEmail(content: EmailContent): { html: string; text: string
     .map((button) => {
       const colors = BUTTON_COLORS[button.variant ?? 'primary'];
       return `<tr><td style="padding:6px 0;">
-        <a href="${escapeHtml(button.url)}" style="display:block;background:${colors.bg};color:${colors.fg};text-decoration:none;text-align:center;font:700 17px/48px Arial,sans-serif;min-height:48px;border-radius:12px;">${escapeHtml(button.label)}</a>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td align="center" bgcolor="${colors.bg}" style="background:${colors.bg};border-radius:12px;">
+            <a href="${escapeHtml(button.url)}" style="display:block;box-sizing:border-box;min-height:48px;padding:14px 20px;mso-padding-alt:14px 20px;background:${colors.bg};color:${colors.fg};text-decoration:none;text-align:center;font:700 17px/20px Arial,sans-serif;border-radius:12px;">${escapeHtml(button.label)}</a>
+          </td>
+        </tr></table>
       </td></tr>`;
     })
     .join('');
@@ -75,6 +84,7 @@ export function renderEmail(content: EmailContent): { html: string; text: string
   <tr><td align="center" style="padding:24px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:16px;">
       <tr><td style="padding:20px 24px 0;font:700 14px/20px Arial,sans-serif;color:#0F766E;">RX Shift Manager</td></tr>
+      ${NOTICE_MARKER}
       <tr><td style="padding:8px 24px 0;font:700 22px/28px Arial,sans-serif;color:#0F172A;">${escapeHtml(content.heading)}</td></tr>
       <tr><td style="padding:0 24px;">
         ${content.paragraphs.map((p) => `<p style="margin:12px 0;font:16px/24px Arial,sans-serif;color:#334155;">${escapeHtml(p)}</p>`).join('')}
@@ -105,4 +115,22 @@ export function renderEmail(content: EmailContent): { html: string; text: string
   ].join('\n');
 
   return { html, text };
+}
+
+/**
+ * Add a system notice (e.g. "sent on behalf of ...") to an already rendered
+ * message: a highlighted row at the top of the HTML and a first paragraph in
+ * the plain-text part.
+ */
+export function applyNotice(
+  message: { html: string; text: string },
+  notice: string,
+): { html: string; text: string } {
+  const row = `<tr><td style="padding:12px 24px 0;"><div style="background:#FEF3C7;border-left:4px solid #D97706;border-radius:8px;padding:10px 14px;font:14px/20px Arial,sans-serif;color:#78350F;">${escapeHtml(notice)}</div></td></tr>`;
+  return {
+    html: message.html.includes(NOTICE_MARKER)
+      ? message.html.replace(NOTICE_MARKER, row)
+      : message.html.replace(/<body([^>]*)>/, `<body$1><p>${escapeHtml(notice)}</p>`),
+    text: `${notice}\n\n${message.text}`,
+  };
 }

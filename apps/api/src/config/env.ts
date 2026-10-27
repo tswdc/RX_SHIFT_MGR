@@ -56,8 +56,27 @@ const envSchema = z.object({
   AZURE_AD_API_SCOPE: z.string().min(1).default('access_as_user'),
   AZURE_AD_AUTO_PROVISION: booleanString,
 
-  EMAIL_TRANSPORT: z.enum(['smtp', 'log']).default('log'),
+  /**
+   * System mail provider (reminders, broadcasts, and fallback for swap mail):
+   * `graph` sends app-only through GRAPH_SENDER_MAILBOX (SMTP, when configured,
+   * is the secondary fallback); `smtp` uses SMTP only; `log` only logs.
+   */
+  EMAIL_TRANSPORT: z.enum(['graph', 'smtp', 'log']).default('log'),
   EMAIL_FROM: z.string().min(1),
+  /** Operations mailbox used for app-only Graph sendMail (EMAIL_TRANSPORT=graph). */
+  GRAPH_SENDER_MAILBOX: z.string().default(''),
+  /** Send swap mail from each pharmacist's own mailbox once they have connected it. */
+  GRAPH_DELEGATED_MAIL_ENABLED: booleanString,
+  /**
+   * Redirect URI registered as a "Web" platform on the API app registration for
+   * the mailbox consent flow. Defaults to APP_BASE_URL + /api/mail-consent/callback.
+   */
+  MAIL_CONSENT_REDIRECT_URI: z.union([z.url(), z.literal('')]).default(''),
+  /** Delivery attempts per provider before falling back (429/5xx/network errors). */
+  EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  EMAIL_RETRY_BASE_DELAY_MS: z.coerce.number().int().min(0).default(1000),
+  /** Longest single wait, including a Retry-After from Graph; longer asks fail over. */
+  EMAIL_RETRY_MAX_DELAY_MS: z.coerce.number().int().min(0).default(30_000),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_SECURE: booleanString,
@@ -84,9 +103,24 @@ function parseEnv(): Env {
     throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
   }
   const env = result.data;
+  const problems: string[] = [];
   if (env.EMAIL_TRANSPORT === 'smtp' && !env.SMTP_HOST) {
+    problems.push('SMTP_HOST is required when EMAIL_TRANSPORT=smtp');
+  }
+  if (env.EMAIL_TRANSPORT === 'graph') {
+    if (!z.email().safeParse(env.GRAPH_SENDER_MAILBOX).success) {
+      problems.push('GRAPH_SENDER_MAILBOX must be a mailbox address when EMAIL_TRANSPORT=graph');
+    }
+    if (!env.AZURE_AD_API_CLIENT_SECRET) {
+      problems.push('AZURE_AD_API_CLIENT_SECRET is required when EMAIL_TRANSPORT=graph');
+    }
+  }
+  if (env.GRAPH_DELEGATED_MAIL_ENABLED && !env.AZURE_AD_API_CLIENT_SECRET) {
+    problems.push('AZURE_AD_API_CLIENT_SECRET is required when GRAPH_DELEGATED_MAIL_ENABLED=true');
+  }
+  if (problems.length > 0) {
     throw new Error(
-      'Invalid environment configuration: SMTP_HOST is required when EMAIL_TRANSPORT=smtp',
+      `Invalid environment configuration:\n${problems.map((p) => `✖ ${p}`).join('\n')}`,
     );
   }
   return env;
@@ -96,3 +130,8 @@ export const env = parseEnv();
 
 /** Authority for the organization's single Entra ID tenant. */
 export const azureAdAuthority = `https://login.microsoftonline.com/${env.AZURE_AD_TENANT_ID}`;
+
+/** Where Entra ID returns the user after they consent to delegated mail. */
+export const mailConsentRedirectUri =
+  env.MAIL_CONSENT_REDIRECT_URI ||
+  new URL('/api/mail-consent/callback', env.APP_BASE_URL).toString();

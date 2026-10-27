@@ -8,8 +8,11 @@ export const isGraphConfigured = (): boolean => env.AZURE_AD_API_CLIENT_SECRET.l
 
 /**
  * App-only token for Microsoft Graph (client-credentials flow). Requires the
- * API registration to have the `User.Read.All` application permission with
- * admin consent. msal-node caches the token until shortly before it expires.
+ * API registration to have, with admin consent, the `User.Read.All`
+ * application permission (directory lookups) and, for EMAIL_TRANSPORT=graph,
+ * `Mail.Send` (ideally restricted to GRAPH_SENDER_MAILBOX by an Exchange
+ * application access policy). msal-node caches the token until shortly
+ * before it expires.
  */
 export async function getGraphAppToken(): Promise<string> {
   client ??= new ConfidentialClientApplication({

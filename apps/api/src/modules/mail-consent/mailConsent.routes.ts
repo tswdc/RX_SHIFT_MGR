@@ -1,0 +1,182 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import type { MailConnectionDto, MailConsentOutcome, MailConsentStartDto } from '@rx/shared';
+import { Router, type CookieOptions, type Response } from 'express';
+import { z } from 'zod';
+import { env } from '../../config/env';
+import { getMailAuthAdapter, DelegatedGrantError } from '../../emails/msalMail.adapter';
+import { getTokenVault } from '../../emails/tokenVault.service';
+import { getTokenCipher, SecretDecryptionError } from '../../lib/crypto.service';
+import { conflict } from '../../lib/errors';
+import { logger } from '../../lib/logger';
+import { prisma } from '../../lib/prisma';
+import { currentUser } from '../../middleware/requireRole';
+
+/**
+ * Connecting a pharmacist's mailbox for delegated Graph mail
+ * (offline_access Mail.Send User.Read) with the authorization-code + PKCE flow
+ * on the API's confidential client. The refresh token goes straight into the
+ * encrypted vault; the browser never sees it.
+ *
+ * The `state` parameter is an AES-GCM envelope of {user, nonce, PKCE verifier,
+ * expiry}, so it can't be read or forged. It must come back with the matching
+ * nonce cookie set by /start (blocks replaying someone else's link), and the
+ * account that consents must be the signed-in user (blocks attaching another
+ * person's mailbox).
+ */
+
+const COOKIE = 'rx_mail_consent';
+const STATE_CONTEXT = 'mail-consent-state';
+const STATE_TTL_MS = 10 * 60_000;
+
+const stateSchema = z.object({
+  userId: z.uuid(),
+  nonce: z.string().min(1),
+  verifier: z.string().min(43),
+  expiresAt: z.number().int(),
+});
+type ConsentState = z.infer<typeof stateSchema>;
+
+const cookieOptions = (): CookieOptions => ({
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: env.APP_BASE_URL.startsWith('https:'),
+  path: '/api/mail-consent',
+});
+
+export function sealState(state: ConsentState): string {
+  const { iv, authTag, ciphertext } = getTokenCipher().encrypt(
+    JSON.stringify(state),
+    STATE_CONTEXT,
+  );
+  return `${iv}.${authTag}.${ciphertext}`;
+}
+
+export function openState(value: string): ConsentState | null {
+  const [iv, authTag, ciphertext] = value.split('.');
+  if (!iv || !authTag || !ciphertext) return null;
+  try {
+    const parsed = stateSchema.safeParse(
+      JSON.parse(getTokenCipher().decrypt({ iv, authTag, ciphertext }, STATE_CONTEXT)),
+    );
+    return parsed.success ? parsed.data : null;
+  } catch (err) {
+    if (err instanceof SecretDecryptionError || err instanceof SyntaxError) return null;
+    throw err;
+  }
+}
+
+const sameNonce = (a: string, b: string) => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+// ---------------------------------------------------------------------------
+// Signed-in routes (/api/mail-consent)
+// ---------------------------------------------------------------------------
+
+export const mailConsentRouter = Router();
+
+mailConsentRouter.get('/', async (req, res) => {
+  const connection = await getTokenVault().connection(currentUser(req).id);
+  const body: MailConnectionDto = {
+    enabled: env.GRAPH_DELEGATED_MAIL_ENABLED,
+    connected: connection.connected,
+    reconnectRequired: connection.reconnectRequired,
+    lastRefreshedAt: connection.lastRefreshedAt?.toISOString() ?? null,
+  };
+  res.json(body);
+});
+
+mailConsentRouter.post('/start', async (req, res) => {
+  if (!env.GRAPH_DELEGATED_MAIL_ENABLED) {
+    throw conflict('Sending email from your own mailbox is not turned on for this pharmacy');
+  }
+  const user = currentUser(req);
+  const adapter = getMailAuthAdapter();
+  const { verifier, challenge } = await adapter.createPkcePair();
+  const nonce = randomBytes(32).toString('base64url');
+  const state = sealState({
+    userId: user.id,
+    nonce,
+    verifier,
+    expiresAt: Date.now() + STATE_TTL_MS,
+  });
+  res.cookie(COOKIE, nonce, { ...cookieOptions(), maxAge: STATE_TTL_MS });
+  const body: MailConsentStartDto = {
+    authorizeUrl: await adapter.buildConsentUrl({
+      state,
+      codeChallenge: challenge,
+      loginHint: user.email,
+    }),
+  };
+  res.json(body);
+});
+
+/** Stop sending as me: forget the stored token. */
+mailConsentRouter.delete('/', async (req, res) => {
+  await getTokenVault().disconnect(currentUser(req).id);
+  res.status(204).end();
+});
+
+// ---------------------------------------------------------------------------
+// Entra ID redirect target (GET /api/mail-consent/callback), no bearer token:
+// mounted ahead of the authenticated router, the nonce cookie still reaches it
+// ---------------------------------------------------------------------------
+
+export const publicMailConsentRouter = Router();
+
+const callbackSchema = z.object({
+  code: z.string().min(1).optional(),
+  state: z.string().min(1).max(4096).optional(),
+  error: z.string().optional(),
+});
+
+function finish(res: Response, outcome: MailConsentOutcome): void {
+  res.clearCookie(COOKIE, cookieOptions());
+  const target = new URL('/my-shifts', env.APP_BASE_URL);
+  target.searchParams.set('mailConsent', outcome);
+  res.redirect(303, target.toString());
+}
+
+publicMailConsentRouter.get('/', async (req, res) => {
+  const query = callbackSchema.safeParse(req.query);
+  if (!query.success) return finish(res, 'error');
+  const { code, state: rawState, error } = query.data;
+  if (error) return finish(res, error === 'access_denied' ? 'denied' : 'error');
+  if (!code || !rawState) return finish(res, 'error');
+
+  const state = openState(rawState);
+  const cookie = (req.cookies as Record<string, string | undefined>)[COOKIE];
+  if (!state || state.expiresAt < Date.now() || !cookie || !sameNonce(cookie, state.nonce)) {
+    logger.warn('Mail consent callback with an invalid, expired or unbound state');
+    return finish(res, 'error');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: state.userId },
+    select: { id: true, isActive: true, azureAdObjectId: true },
+  });
+  if (!user?.isActive || !user.azureAdObjectId) return finish(res, 'error');
+
+  try {
+    const grant = await getMailAuthAdapter().redeemAuthorizationCode({
+      code,
+      codeVerifier: state.verifier,
+    });
+    if (grant.objectId !== user.azureAdObjectId) {
+      logger.warn({ userId: user.id }, 'Mail consent completed by a different Microsoft account');
+      return finish(res, 'mismatch');
+    }
+    await getTokenVault().store(user.id, grant);
+    logger.info({ userId: user.id, scope: grant.scope }, 'Delegated mail connected');
+    return finish(res, 'connected');
+  } catch (err) {
+    if (!(err instanceof DelegatedGrantError)) throw err;
+    logger.warn(
+      { userId: user.id, code: err.code, err: err.message },
+      'Mail consent code exchange failed',
+    );
+    return finish(res, 'error');
+  }
+});
