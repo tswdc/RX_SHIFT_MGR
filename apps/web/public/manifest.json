@@ -1,0 +1,42 @@
+{
+  "id": "/",
+  "name": "RX Shift Manager",
+  "short_name": "RX Shifts",
+  "description": "On-duty pharmacist schedules, shift swaps and reminders.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/schedule?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "theme_color": "#0F766E",
+  "background_color": "#FFFFFF",
+  "categories": ["medical", "productivity", "business"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "My Shifts",
+      "short_name": "My Shifts",
+      "url": "/my-shifts?source=pwa-shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Swap Requests",
+      "short_name": "Swaps",
+      "url": "/swaps?source=pwa-shortcut",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
