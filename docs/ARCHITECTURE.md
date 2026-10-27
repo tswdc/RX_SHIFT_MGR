@@ -156,11 +156,60 @@ cancelled and both people are told why. Moving a shift also re-arms reminders.
 
 ### Emails
 
-`apps/api/src/emails`: a single-column, table-based layout (max 560 px) with
-full-width 48 px buttons and a plain-text part. Templates: swap request
-(Agree/Decline), cancelled, accepted (both parties), declined, expired, 24-hour
-reminder ("Upcoming Shift Tomorrow"), and new assignments. `EMAIL_TRANSPORT=log`
-logs instead of sending.
+`apps/api/src/emails`: a single-column, table-based layout (max 560 px), all
+styles inline, with full-width "bulletproof" 48 px buttons (above the 44×44 px
+touch minimum) and a plain-text part. Templates: swap request (Agree/Decline),
+cancelled, accepted (both parties), declined, expired, 24-hour reminder
+("Upcoming Shift Tomorrow"), and new assignments. Delivery goes through the
+`EmailService`, described next.
+
+### Email service and provider routing
+
+Every message goes through `EmailService.send()` (`emails/EmailService.ts`),
+which writes one `EmailNotificationLog` row per message and picks a provider:
+
+1. **Peer-to-peer swap mail** (request, cancel, accept/decline answer) names a
+   `senderUserId`. With `GRAPH_DELEGATED_MAIL_ENABLED=true` and a connected
+   mailbox, the token vault exchanges the sender's stored refresh token
+   (`acquireTokenByRefreshToken`), saves the rotated refresh token under a new
+   IV, and the message goes out from their own mailbox via
+   `POST /v1.0/me/sendMail` (`@microsoft/microsoft-graph-client`).
+2. **System notices** (reminders, expiry, new assignments, the colleague's own
+   confirmation, cancellations caused by schedule changes) have no sender and
+   use the system providers from `EMAIL_TRANSPORT`: app-only Graph from
+   `GRAPH_SENDER_MAILBOX` then SMTP (`graph`), SMTP only (`smtp`), or a logger
+   (`log`). The cron workers never load a user token.
+3. **Fallback.** If the sender never connected, Graph keeps failing, or the
+   token is unusable, the system provider sends it with `Reply-To` set to the
+   pharmacist and a notice at the top. When Entra ID answers `invalid_grant`
+   (e.g. AADSTS700082/700084), the vault atomically marks the token revoked
+   with the reason, the notice reads _"This message was sent by the system on
+   behalf of [User] due to an expired authorization session."_, and the app
+   shows a Reconnect banner until they consent again.
+
+Resilience:
+
+- Each provider is retried up to `EMAIL_MAX_ATTEMPTS` on 429, 5xx and network
+  errors: exponential backoff with full jitter, or exactly the `Retry-After`
+  Graph asks for (up to `EMAIL_RETRY_MAX_DELAY_MS`; longer asks fail over to
+  the next provider). 401/403 fail over at once. Attempts are counted in the
+  log row, which shows `RETRYING` meanwhile.
+- **Idempotency:** each message carries a SHA-256 `idempotencyKey`: reminders
+  hash assignment + shift start + assignee + type; swap mail hashes request +
+  type + event + recipient. A second send with the same key is skipped (cron
+  reruns, races, the expiry job and a late link click both expiring a request).
+  A FAILED row, or one left QUEUED by a crashed process for over 10 minutes, is
+  taken over and retried; the reminder worker releases its claim on failure so
+  the next run does exactly that.
+
+Mailbox consent (`modules/mail-consent`): `POST /api/mail-consent/start` returns
+the Microsoft sign-in URL (authorization code + PKCE on the API's confidential
+client, scopes `offline_access Mail.Send User.Read`). The `state` is an AES-GCM
+envelope of {user, nonce, PKCE verifier, expiry} and must return with the
+matching HttpOnly nonce cookie. `GET /api/mail-consent/callback` redeems the
+code, checks that the consenting account's `oid` is the signed-in user's, stores
+the refresh token in the vault and redirects to `/my-shifts?mailConsent=…`.
+`GET /api/mail-consent` is the status the banner reads; `DELETE` disconnects.
 
 ## Repository layout
 
@@ -204,7 +253,7 @@ RX_SHIFT_MGR/
 │   │       │   ├── scheduler/    # fair auto-assign engine
 │   │       │   ├── swaps/        # create / cancel / accept / decline
 │   │       │   └── analytics/    # summary + per-pharmacist tag counts
-│   │       ├── emails/           # mailer + responsive single-column templates
+│   │       ├── emails/           # EmailService, providers, token vault, MSAL adapter, templates
 │   │       └── jobs/             # reminder worker, swap expiry
 │   └── web/                      # @rx/web: React web app
 │       ├── index.html            # viewport + icons
@@ -276,7 +325,7 @@ seat). Times are `timestamptz`; `ShiftTag` default times are wall-clock
 Database errors raised by these rules use SQLSTATE `23514`/`23505`; the API's
 error handler maps them to 400/409 responses.
 
-### Mail token vault and audit log (email migration, phase 1)
+### Mail token vault and audit log
 
 `UserOAuthToken` (one row per user, cascade-deleted with them) holds the Entra
 ID refresh token used to send mail as that pharmacist through Microsoft Graph.
@@ -338,6 +387,6 @@ Email migration to Microsoft Graph (delegated sending with an SMTP/app-only
 fallback):
 
 1. **Token vault, AES-256-GCM crypto engine, schema** (done)
-2. Token lifecycle and MSAL adapter
-3. Unified email service, provider routing, audit logging
-4. Responsive templates, swap and reminder integration
+2. **Token lifecycle and MSAL adapter** (done): `emails/tokenVault.service.ts`, `emails/msalMail.adapter.ts`
+3. **Unified email service, provider routing, audit logging** (done): `emails/EmailService.ts`, `emails/providers.ts`, `emails/retry.ts`
+4. **Responsive templates, consent flow, swap and reminder integration** (done)

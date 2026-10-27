@@ -23,6 +23,7 @@
   "dependencies": {
     "@azure/msal-node": "^7.1.1",
     "@date-fns/tz": "^1.5.0",
+    "@microsoft/microsoft-graph-client": "^3.0.7",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@rx/shared": "0.1.0",
