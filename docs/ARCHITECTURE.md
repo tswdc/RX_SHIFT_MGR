@@ -1,17 +1,17 @@
 # RX Shift Manager: architecture
 
-Mobile-first PWA for pharmacy on-duty scheduling: several pharmacists per shift,
+Mobile-first web app for pharmacy on-duty scheduling: several pharmacists per shift,
 fair automatic assignment that balances Morning/Evening shifts, and one-level
 shift swaps with email Accept/Decline links.
 
 ## System overview
 
 ```
- Phone / desktop browser (installed PWA)
+ Phone / desktop browser (plain web app, no install)
  ┌───────────────────────────────────────────┐
  │ React 19 + Vite + Tailwind 4 + shadcn/ui    │  @azure/msal-react
  │ FullCalendar 7 (grid ≥768px, list <768px) │──── loginRedirect ────► Entra ID (single tenant)
- │ Service worker (vite-plugin-pwa/Workbox)   │◄─── access token ──────┘
+ │ No service worker: always online, no cache │◄─── access token ──────┘
  └───────────────┬───────────────────────────┘
                  │ HTTPS  Authorization: Bearer <Entra access token>
  ┌───────────────▼───────────────────────────┐
@@ -206,16 +206,16 @@ RX_SHIFT_MGR/
 │   │       │   └── analytics/    # summary + per-pharmacist tag counts
 │   │       ├── emails/           # mailer + responsive single-column templates
 │   │       └── jobs/             # reminder worker, swap expiry
-│   └── web/                      # @rx/web: React PWA
-│       ├── index.html            # manifest link + iOS home-screen meta
-│       ├── vite.config.ts        # Tailwind, PWA (Workbox), /api dev proxy
+│   └── web/                      # @rx/web: React web app
+│       ├── index.html            # viewport + icons
+│       ├── vite.config.ts        # Tailwind, /api dev proxy
 │       ├── components.json       # shadcn/ui config
 │       ├── public/
-│       │   ├── manifest.json     # PWA manifest
-│       │   └── icons/            # 192/512/maskable/apple-touch + SVG
+│       │   ├── sw.js             # retires the service worker of earlier PWA builds
+│       │   └── icons/            # favicon (SVG, 192px) + apple-touch icon
 │       └── src/
 │           ├── main.tsx          # initMsal() (finishes redirect sign-in), then MsalProvider + App
-│           ├── app/              # App (providers, router, roster gate), UpdatePrompt (PWA)
+│           ├── app/              # App (providers, router, roster gate)
 │           ├── components/
 │           │   ├── ui/           # button, badge, card, form, ResponsiveDialog (Radix dialog / vaul drawer), avatar-stack
 │           │   ├── layout/       # AppShell: bottom nav (<768px), collapsible sidebar (≥768px)
@@ -248,7 +248,7 @@ staffing from the shift sheet, and **Auto-assign** (preview with the resulting b
   doesn't zoom.
 - **Time zone**: all dates are shown and picked in `VITE_APP_TIMEZONE` (must equal the API's
   `APP_TIMEZONE`), so a phone set to another zone still shows 08:00–16:00 for the Morning Shift.
-- **Sign-in**: MSAL redirect flow on phones and installed PWAs (popups are unreliable there), popup with
+- **Sign-in**: MSAL redirect flow on phones and tablets (popups are unreliable there), popup with
   redirect fallback on desktop. Tokens are cached in localStorage and refreshed silently.
 - **Data**: TanStack Query; every mutation refreshes shifts, my assignments, swaps and the summary.
 - **Local end-to-end mode**: `vite --mode e2e` replaces MSAL with a fake sign-in that only a test API
@@ -300,7 +300,7 @@ reported back as unfilled rather than silently skipped.
 
 ## Delivery phases
 
-1. **Architecture, PWA setup, schema** (done)
+1. **Architecture, app setup, schema** (done). The app was first an installable PWA; it is now a plain web app
 2. **Backend core and auth** (done): Entra ID middleware, RBAC, Personnel CRUD + import
 3. **Shift engine, fair scheduler, swap engine, emails, cron** (done)
 4. **Mobile-first frontend** (done): see [Web app](#web-app-phase-4)
