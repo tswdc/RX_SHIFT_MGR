@@ -22,10 +22,25 @@ export const msalInstance = new PublicClientApplication({
   },
 });
 
-/** Initialise MSAL and finish a pending redirect sign-in before the app renders. */
+/** Why the last redirect sign-in failed, shown on the sign-in page (null when it didn't). */
+export let signInError: string | null = null;
+
+/**
+ * Initialise MSAL and finish a pending redirect sign-in before the app renders.
+ * Never throws: a failed sign-in must still render the app (with the error on
+ * the sign-in page) instead of leaving a blank /auth/callback page.
+ */
 export async function initMsal(): Promise<void> {
   await msalInstance.initialize();
-  const result = await msalInstance.handleRedirectPromise({ navigateToLoginRequestUrl: true });
+  let result: AuthenticationResult | null = null;
+  try {
+    result = await msalInstance.handleRedirectPromise({ navigateToLoginRequestUrl: true });
+  } catch (error) {
+    console.error('Microsoft sign-in failed', error);
+    signInError = error instanceof Error ? error.message : String(error);
+    // Drop the spent #code=... so a reload doesn't try to redeem it again.
+    window.history.replaceState(null, '', '/');
+  }
   if (result?.account) msalInstance.setActiveAccount(result.account);
   if (!msalInstance.getActiveAccount()) {
     const [first] = msalInstance.getAllAccounts();

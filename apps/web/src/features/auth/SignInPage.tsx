@@ -1,6 +1,7 @@
 import { ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
+import { signInError } from '@/lib/msal';
 
 export function SignInPage() {
   const { signIn } = useAuth();
@@ -11,6 +12,14 @@ export function SignInPage() {
         <h1 className="text-2xl font-semibold">RX Shift Manager</h1>
         <p className="mt-1 text-muted-foreground">Pharmacy on-duty schedules and shift swaps</p>
       </div>
+      {signInError && (
+        <p
+          role="alert"
+          className="max-w-sm rounded-lg bg-destructive/5 p-3 text-sm break-words text-destructive"
+        >
+          Sign-in didn’t complete: {signInError}
+        </p>
+      )}
       <Button size="lg" className="w-full max-w-xs" onClick={() => void signIn()}>
         Sign in with Microsoft
       </Button>
