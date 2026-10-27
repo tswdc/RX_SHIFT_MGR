@@ -23,6 +23,9 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
       AZURE_AD_AUTO_PROVISION: 'false',
+      APP_TIMEZONE: 'Asia/Bangkok',
+      APP_BASE_URL: 'https://rx.example.test',
+      CRON_ENABLED: 'false',
     },
   },
 });

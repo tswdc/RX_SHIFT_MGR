@@ -75,3 +75,43 @@ export async function createShiftFor(userId: string, startsInHours: number): Pro
   const assignment = await prisma.shiftAssignment.create({ data: { shiftId: shift.id, userId } });
   return assignment.id;
 }
+
+export async function createTag(name: string, start = '08:00', end = '16:00', staff = 2) {
+  return prisma.shiftTag.create({
+    data: {
+      name,
+      colorCode: '#0F766E',
+      defaultStartTime: start,
+      defaultEndTime: end,
+      defaultRequiredStaff: staff,
+    },
+  });
+}
+
+/** A shift starting `startsInHours` from now, lasting `lengthHours`. */
+export async function createShift(
+  tagId: string,
+  startsInHours: number,
+  options: { lengthHours?: number; required?: number } = {},
+) {
+  const start = new Date(Date.now() + startsInHours * 3_600_000);
+  return prisma.shift.create({
+    data: {
+      tagId,
+      startTime: start,
+      endTime: new Date(start.getTime() + (options.lengthHours ?? 8) * 3_600_000),
+      requiredStaffCount: options.required ?? 2,
+    },
+  });
+}
+
+export async function assign(shiftId: string, userId: string) {
+  return prisma.shiftAssignment.create({ data: { shiftId, userId } });
+}
+
+/** Pull the requestId/token pair out of a swap request email. */
+export function linkFrom(text: string): { requestId: string; token: string } {
+  const match = text.match(/requestId=([^&\s]+)&token=([^&\s]+)/);
+  if (!match?.[1] || !match[2]) throw new Error('No swap link in email');
+  return { requestId: decodeURIComponent(match[1]), token: decodeURIComponent(match[2]) };
+}
