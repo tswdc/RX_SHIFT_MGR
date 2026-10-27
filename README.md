@@ -24,14 +24,15 @@ Check the API with `curl http://localhost:4000/api/health`.
 
 ## Scripts
 
-| Command              | What it does                                                        |
-| -------------------- | ------------------------------------------------------------------- |
-| `npm run dev`        | API (tsx watch) and web (Vite) together                             |
-| `npm run build`      | Production build of API (`apps/api/dist`) and web (`apps/web/dist`) |
-| `npm run typecheck`  | `tsc` in every workspace                                            |
-| `npm run lint`       | ESLint across the repo                                              |
-| `npm run db:migrate` | Create/apply a migration in development                             |
-| `npm run db:studio`  | Prisma Studio                                                       |
+| Command              | What it does                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `npm run dev`        | API (tsx watch) and web (Vite) together                                             |
+| `npm run build`      | Production build of API (`apps/api/dist`) and web (`apps/web/dist`)                 |
+| `npm run typecheck`  | `tsc` in every workspace                                                            |
+| `npm run lint`       | ESLint across the repo                                                              |
+| `npm test`           | API integration tests against `TEST_DATABASE_URL` (a separate, disposable database) |
+| `npm run db:migrate` | Create/apply a migration in development                                             |
+| `npm run db:studio`  | Prisma Studio                                                                       |
 
 ## Installing on a phone
 

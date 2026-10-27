@@ -1,0 +1,108 @@
+import { z } from 'zod';
+import { ROLES } from '../domain';
+
+/** Emails are compared case-insensitively and stored lower-cased. */
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ message: 'Must be a valid email address' }).max(320));
+
+export const fullNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Full name is required')
+  .max(200, 'Full name must be at most 200 characters');
+
+export const roleSchema = z.enum(ROLES);
+
+export const createPersonnelSchema = z.object({
+  email: emailSchema,
+  fullName: fullNameSchema,
+  role: roleSchema.default('PHARMACY'),
+  isActive: z.boolean().default(true),
+});
+export type CreatePersonnelInput = z.input<typeof createPersonnelSchema>;
+
+export const updatePersonnelSchema = z
+  .object({
+    email: emailSchema,
+    fullName: fullNameSchema,
+    role: roleSchema,
+    isActive: z.boolean(),
+  })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+export type UpdatePersonnelInput = z.input<typeof updatePersonnelSchema>;
+
+const booleanQuery = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+export const listPersonnelQuerySchema = z.object({
+  search: z.string().trim().max(200).optional(),
+  role: roleSchema.optional(),
+  isActive: booleanQuery.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type ListPersonnelQuery = z.input<typeof listPersonnelQuerySchema>;
+
+export const importPersonnelQuerySchema = z.object({
+  dryRun: booleanQuery.default(false),
+});
+
+/** One row of a personnel import file (columns: email, fullName, role). */
+export const personnelImportRowSchema = z.object({
+  email: emailSchema,
+  fullName: fullNameSchema,
+  role: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .default('PHARMACY')
+    .transform((value) => (value === '' ? 'PHARMACY' : value))
+    .pipe(roleSchema),
+});
+export type PersonnelImportRow = z.output<typeof personnelImportRowSchema>;
+
+export interface PersonnelDto {
+  id: string;
+  email: string;
+  fullName: string;
+  role: z.output<typeof roleSchema>;
+  isActive: boolean;
+  /** True once the person has signed in and is linked to their Entra ID account. */
+  isLinked: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What any signed-in user may see about a co-worker. */
+export interface CoworkerDto {
+  id: string;
+  fullName: string;
+  email: string;
+  role: z.output<typeof roleSchema>;
+}
+
+export interface PersonnelImportRowError {
+  /** 1-based row number in the file, counting the header row as row 1. */
+  row: number;
+  email?: string;
+  messages: string[];
+}
+
+export interface PersonnelImportResult {
+  dryRun: boolean;
+  totalRows: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  errors: PersonnelImportRowError[];
+}
+
+export interface Paginated<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  total: number;
+}

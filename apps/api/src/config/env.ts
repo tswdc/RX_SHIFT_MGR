@@ -1,8 +1,27 @@
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config as loadEnv } from 'dotenv';
 import { z } from 'zod';
 
-loadEnv({ path: fileURLToPath(new URL('../../../../.env', import.meta.url)), quiet: true });
+/**
+ * Locate the repository-root .env by walking up from this module, which works
+ * both from source (src/config) and from the bundle (dist). Variables already
+ * set in the process environment always win; in production the .env is optional.
+ */
+function findEnvFile(): string | undefined {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    const candidate = join(dir, '.env');
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+const envFile = findEnvFile();
+if (envFile) loadEnv({ path: envFile, quiet: true });
 
 const booleanString = z
   .enum(['true', 'false'])
@@ -26,6 +45,7 @@ const envSchema = z.object({
   APP_BASE_URL: z.url(),
   CORS_ALLOWED_ORIGINS: csv,
   APP_TIMEZONE: z.string().min(1).default('UTC'),
+  API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
 
   DATABASE_URL: z.string().min(1),
 
@@ -33,6 +53,7 @@ const envSchema = z.object({
   AZURE_AD_API_CLIENT_ID: z.uuid(),
   AZURE_AD_API_CLIENT_SECRET: z.string().default(''),
   AZURE_AD_API_AUDIENCE: z.string().min(1),
+  AZURE_AD_API_SCOPE: z.string().min(1).default('access_as_user'),
   AZURE_AD_AUTO_PROVISION: booleanString,
 
   EMAIL_TRANSPORT: z.enum(['smtp', 'log']).default('log'),

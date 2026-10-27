@@ -54,6 +54,46 @@ cleared when the request leaves `PENDING`, so a cancelled, declined, expired or
 accepted request's link only shows its final status (for example _"This swap
 request was cancelled by the requester."_).
 
+## API (Phase 2)
+
+All routes except `/api/health` need `Authorization: Bearer <Entra access token>`.
+Errors are JSON `{ "error": { "code", "message", "details?" } }`.
+
+| Method | Path                                     | Role   | Purpose                                                                   |
+| ------ | ---------------------------------------- | ------ | ------------------------------------------------------------------------- |
+| GET    | `/api/health`                            | public | Liveness + database check                                                 |
+| GET    | `/api/auth/me`                           | any    | Signed-in user's profile and role                                         |
+| GET    | `/api/personnel/coworkers`               | any    | Active staff (id, name, email, role)                                      |
+| GET    | `/api/personnel`                         | ADMIN  | Search/filter/paginate (`search`, `role`, `isActive`, `page`, `pageSize`) |
+| POST   | `/api/personnel`                         | ADMIN  | Add a person (`email`, `fullName`, `role`, `isActive`)                    |
+| GET    | `/api/personnel/:id`                     | ADMIN  | One person                                                                |
+| PATCH  | `/api/personnel/:id`                     | ADMIN  | Edit, change role, activate/deactivate                                    |
+| DELETE | `/api/personnel/:id`                     | ADMIN  | Delete someone with no shift history                                      |
+| POST   | `/api/personnel/import`                  | ADMIN  | Bulk upsert from `.csv`/`.xlsx` (`file` field, `?dryRun=true`)            |
+| GET    | `/api/personnel/import/template`         | ADMIN  | CSV template                                                              |
+| GET    | `/api/personnel/directory-lookup?email=` | ADMIN  | Check the email exists in the tenant (Graph)                              |
+
+Personnel rules:
+
+- Emails are trimmed, lower-cased and unique regardless of case.
+- An admin cannot demote, deactivate or delete themselves, and no change may
+  leave the organization without an active admin (admin rows are locked while
+  checking, so concurrent demotions cannot both pass).
+- Deactivating someone cancels their PENDING swap requests and releases their
+  future seats so auto-assign can refill them; past assignments stay. They can
+  no longer sign in.
+- Delete is only for people who never worked a shift; otherwise it returns 409
+  and asks for deactivation, keeping schedule history and analytics intact.
+- Import is all-or-nothing. Headers are matched loosely (`Email`, `Full Name`,
+  `name`, ...), semicolon CSVs and a UTF-8 BOM are handled, a blank role means
+  PHARMACY, and every bad row (invalid email, missing name, unknown role,
+  duplicate in the file) is reported with its spreadsheet row number. Existing
+  people keep their active status; only name and role are updated. Max 2,000
+  rows / 2 MB.
+- Directory lookup uses `@azure/msal-node` (client credentials) and needs the
+  API registration to have the `User.Read.All` application permission with
+  admin consent; without a client secret it returns 501.
+
 ## Repository layout
 
 npm workspaces monorepo. `@rx/shared` ships TypeScript source and is compiled
@@ -71,7 +111,7 @@ RX_SHIFT_MGR/
 │       └── src/
 │           ├── index.ts
 │           ├── domain.ts         # roles, swap statuses, 24h rule, breakpoints
-│           └── contracts/        # (Phase 2+) zod request/response schemas
+│           └── contracts/        # zod request schemas + DTO types (personnel, errors)
 ├── apps/
 │   ├── api/                      # @rx/api: Express + Prisma
 │   │   ├── prisma.config.ts
@@ -83,13 +123,13 @@ RX_SHIFT_MGR/
 │   │       ├── server.ts         # process entry, graceful shutdown
 │   │       ├── app.ts            # express app factory (used by tests too)
 │   │       ├── config/env.ts     # zod-validated environment
-│   │       ├── lib/              # prisma, logger, (Phase 2+) errors, tokens, time
+│   │       ├── lib/              # prisma, logger, errors, validation, msal (Graph)
 │   │       ├── generated/prisma/ # Prisma client (generated, git-ignored)
 │   │       ├── types/express.d.ts
-│   │       ├── middleware/       # (P2) authenticate, requireRole, validate, errorHandler
+│   │       ├── middleware/       # authenticate, requireRole, errorHandler
 │   │       ├── modules/          # one folder per feature: *.routes.ts, *.service.ts, *.schemas.ts
-│   │       │   ├── auth/         # (P2) GET /api/auth/me
-│   │       │   ├── personnel/    # (P2) CRUD + CSV/XLSX bulk import
+│   │       │   ├── auth/         # Entra token verifier, user resolver, GET /api/auth/me
+│   │       │   ├── personnel/    # CRUD + CSV/XLSX bulk import
 │   │       │   ├── shift-tags/   # (P3)
 │   │       │   ├── shifts/       # (P3) CRUD, recurring series, capacity
 │   │       │   ├── assignments/  # (P3) manual assign/unassign, my shifts
@@ -153,7 +193,7 @@ are reported back as unfilled rather than silently skipped.
 
 ## Delivery phases
 
-1. **Architecture, PWA setup, schema** (this change)
-2. Backend core and auth: Entra ID middleware, RBAC, Personnel CRUD + import
+1. **Architecture, PWA setup, schema** (done)
+2. **Backend core and auth** (done): Entra ID middleware, RBAC, Personnel CRUD + import
 3. Shift engine, fair scheduler, swap engine, emails, cron
 4. Mobile-first frontend

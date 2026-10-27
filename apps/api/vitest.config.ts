@@ -1,8 +1,28 @@
+import { fileURLToPath } from 'node:url';
+import { config as loadEnv } from 'dotenv';
 import { defineConfig } from 'vitest/config';
+
+loadEnv({ path: fileURLToPath(new URL('../../.env', import.meta.url)), quiet: true });
+
+const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+if (!testDatabaseUrl) {
+  throw new Error('Set TEST_DATABASE_URL in .env to a disposable database before running tests');
+}
+if (testDatabaseUrl === process.env.DATABASE_URL) {
+  throw new Error('TEST_DATABASE_URL must differ from DATABASE_URL: tests wipe the database');
+}
 
 export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    globalSetup: ['src/test/globalSetup.ts'],
+    // Integration tests share one database, so files run one at a time.
+    fileParallelism: false,
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL: testDatabaseUrl,
+      AZURE_AD_AUTO_PROVISION: 'false',
+    },
   },
 });
