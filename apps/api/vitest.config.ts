@@ -26,6 +26,12 @@ export default defineConfig({
       APP_TIMEZONE: 'Asia/Bangkok',
       APP_BASE_URL: 'https://rx.example.test',
       CRON_ENABLED: 'false',
+      // Delegated mail on, so swap mail exercises the vault and fallback paths.
+      // No test reaches Entra ID: they install fake MSAL adapters and providers.
+      GRAPH_DELEGATED_MAIL_ENABLED: 'true',
+      AZURE_AD_API_CLIENT_SECRET: 'test-client-secret',
+      EMAIL_TRANSPORT: 'log',
+      EMAIL_RETRY_BASE_DELAY_MS: '0',
       TOKEN_ENCRYPTION_KEY_HEX: '8f1c3a5e7b9d0f2a4c6e8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e2b4d6f8a',
     },
   },

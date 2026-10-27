@@ -4,6 +4,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useMe, useSwaps } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { MailConnectionBanner } from './MailConnectionBanner';
 import { NAV_ITEMS } from './nav';
 
 function readCollapsed(): boolean {
@@ -139,6 +140,7 @@ export function AppShell() {
         </header>
 
         <main className="flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6">
+          <MailConnectionBanner />
           <Outlet />
         </main>
 

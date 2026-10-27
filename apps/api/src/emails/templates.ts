@@ -1,5 +1,6 @@
 import { env } from '../config/env';
 import { formatInstant, formatShiftWindow } from '../lib/time';
+import type { EmailNotificationType } from '../generated/prisma/client';
 import type { EmailMessage } from './mailer';
 import { renderEmail } from './layout';
 
@@ -19,11 +20,12 @@ const describe = (shift: ShiftInfo) =>
 const appUrl = (path: string) => new URL(path, env.APP_BASE_URL).toString();
 
 function message(
+  type: EmailNotificationType,
   to: Person,
   subject: string,
   content: Parameters<typeof renderEmail>[0],
 ): EmailMessage {
-  return { to: to.email, subject, ...renderEmail(content) };
+  return { type, to: to.email, subject, ...renderEmail(content) };
 }
 
 /** To the target: someone proposes to swap shifts with them. */
@@ -40,24 +42,29 @@ export function swapRequestEmail(args: {
     appUrl(
       `/swaps/respond?requestId=${encodeURIComponent(args.requestId)}&token=${encodeURIComponent(args.token)}&decision=${decision}`,
     );
-  return message(args.target, `Shift swap request from ${args.requester.fullName}`, {
-    preheader: `${args.requester.fullName} would like to swap shifts with you.`,
-    heading: 'Shift swap request',
-    paragraphs: [
-      `Hi ${args.target.fullName},`,
-      `${args.requester.fullName} would like to swap shifts with you. If you agree, you take their shift and they take yours. Each shift can only be swapped once.`,
-    ],
-    details: [
-      ['You would take', describe(args.requesterShift)],
-      ['You would give up', describe(args.targetShift)],
-      ['Respond by', formatInstant(args.expiresAt)],
-    ],
-    buttons: [
-      { label: 'Agree to swap', url: link('accept') },
-      { label: 'Decline', url: link('decline'), variant: 'secondary' },
-    ],
-    footnote: 'You will be asked to confirm before anything changes.',
-  });
+  return message(
+    'SWAP_REQUEST',
+    args.target,
+    `Shift swap request from ${args.requester.fullName}`,
+    {
+      preheader: `${args.requester.fullName} would like to swap shifts with you.`,
+      heading: 'Shift swap request',
+      paragraphs: [
+        `Hi ${args.target.fullName},`,
+        `${args.requester.fullName} would like to swap shifts with you. If you agree, you take their shift and they take yours. Each shift can only be swapped once.`,
+      ],
+      details: [
+        ['You would take', describe(args.requesterShift)],
+        ['You would give up', describe(args.targetShift)],
+        ['Respond by', formatInstant(args.expiresAt)],
+      ],
+      buttons: [
+        { label: 'Agree to swap', url: link('accept') },
+        { label: 'Decline', url: link('decline'), variant: 'secondary' },
+      ],
+      footnote: 'You will be asked to confirm before anything changes.',
+    },
+  );
 }
 
 /**
@@ -74,20 +81,28 @@ export function swapCancelledEmail(args: {
 }): EmailMessage {
   const isRequester = args.recipient.email === args.requester.email;
   const other = isRequester ? args.target : args.requester;
-  return message(args.recipient, `Swap request with ${other.fullName} cancelled`, {
-    preheader: 'A shift swap request was cancelled.',
-    heading: 'Swap request cancelled',
-    paragraphs: [
-      `Hi ${args.recipient.fullName},`,
-      args.reason ??
-        `${args.requester.fullName} cancelled their swap request. Your schedule has not changed.`,
-    ],
-    details: [
-      ['Your shift', describe(isRequester ? args.requesterShift : args.targetShift)],
-      [`${other.fullName}'s shift`, describe(isRequester ? args.targetShift : args.requesterShift)],
-    ],
-    buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
-  });
+  return message(
+    'SWAP_CANCELLED',
+    args.recipient,
+    `Swap request with ${other.fullName} cancelled`,
+    {
+      preheader: 'A shift swap request was cancelled.',
+      heading: 'Swap request cancelled',
+      paragraphs: [
+        `Hi ${args.recipient.fullName},`,
+        args.reason ??
+          `${args.requester.fullName} cancelled their swap request. Your schedule has not changed.`,
+      ],
+      details: [
+        ['Your shift', describe(isRequester ? args.requesterShift : args.targetShift)],
+        [
+          `${other.fullName}'s shift`,
+          describe(isRequester ? args.targetShift : args.requesterShift),
+        ],
+      ],
+      buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+    },
+  );
 }
 
 /** To both parties: the swap went through. */
@@ -97,7 +112,7 @@ export function swapAcceptedEmail(args: {
   newShift: ShiftInfo;
   oldShift: ShiftInfo;
 }): EmailMessage {
-  return message(args.recipient, 'Shift swap confirmed', {
+  return message('SWAP_RESPONSE', args.recipient, 'Shift swap confirmed', {
     preheader: `Your swap with ${args.other.fullName} is confirmed.`,
     heading: 'Shift swap confirmed',
     paragraphs: [
@@ -119,19 +134,24 @@ export function swapDeclinedEmail(args: {
   requesterShift: ShiftInfo;
   targetShift: ShiftInfo;
 }): EmailMessage {
-  return message(args.requester, `${args.target.fullName} declined your swap request`, {
-    preheader: 'Your shift swap request was declined.',
-    heading: 'Swap request declined',
-    paragraphs: [
-      `Hi ${args.requester.fullName},`,
-      `${args.target.fullName} declined your swap request. You keep your shift, and you can still offer it to someone else.`,
-    ],
-    details: [
-      ['Your shift', describe(args.requesterShift)],
-      ['Requested shift', describe(args.targetShift)],
-    ],
-    buttons: [{ label: 'Find another swap', url: appUrl('/swaps') }],
-  });
+  return message(
+    'SWAP_RESPONSE',
+    args.requester,
+    `${args.target.fullName} declined your swap request`,
+    {
+      preheader: 'Your shift swap request was declined.',
+      heading: 'Swap request declined',
+      paragraphs: [
+        `Hi ${args.requester.fullName},`,
+        `${args.target.fullName} declined your swap request. You keep your shift, and you can still offer it to someone else.`,
+      ],
+      details: [
+        ['Your shift', describe(args.requesterShift)],
+        ['Requested shift', describe(args.targetShift)],
+      ],
+      buttons: [{ label: 'Find another swap', url: appUrl('/swaps') }],
+    },
+  );
 }
 
 /** To the requester: nobody answered before the 24-hour cutoff. */
@@ -140,7 +160,7 @@ export function swapExpiredEmail(args: {
   target: Person;
   requesterShift: ShiftInfo;
 }): EmailMessage {
-  return message(args.requester, 'Your swap request expired', {
+  return message('SWAP_RESPONSE', args.requester, 'Your swap request expired', {
     preheader: 'Your shift swap request expired without an answer.',
     heading: 'Swap request expired',
     paragraphs: [
@@ -158,38 +178,48 @@ export function shiftReminderEmail(args: {
   shift: ShiftInfo;
   coworkers: string[];
 }): EmailMessage {
-  return message(args.recipient, `Upcoming shift tomorrow: ${args.shift.tagName}`, {
-    preheader: `Reminder: ${describe(args.shift)}`,
-    heading: 'Upcoming Shift Tomorrow',
-    paragraphs: [
-      `Hi ${args.recipient.fullName},`,
-      'This is a reminder that you are on duty in about 24 hours.',
-    ],
-    details: [
-      ['Shift', describe(args.shift)],
-      [
-        'Working with',
-        args.coworkers.length > 0 ? args.coworkers.join(', ') : 'No one else is assigned yet',
+  return message(
+    'SHIFT_REMINDER',
+    args.recipient,
+    `Upcoming shift tomorrow: ${args.shift.tagName}`,
+    {
+      preheader: `Reminder: ${describe(args.shift)}`,
+      heading: 'Upcoming Shift Tomorrow',
+      paragraphs: [
+        `Hi ${args.recipient.fullName},`,
+        'This is a reminder that you are on duty in about 24 hours.',
       ],
-    ],
-    buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
-  });
+      details: [
+        ['Shift', describe(args.shift)],
+        [
+          'Working with',
+          args.coworkers.length > 0 ? args.coworkers.join(', ') : 'No one else is assigned yet',
+        ],
+      ],
+      buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+    },
+  );
 }
 
 /** Batch notice after auto-assign or manual assignment. */
 export function assignmentsEmail(args: { recipient: Person; shifts: ShiftInfo[] }): EmailMessage {
   const count = args.shifts.length;
-  return message(args.recipient, `You have ${count} new shift${count === 1 ? '' : 's'}`, {
-    preheader: `${count} new shift${count === 1 ? '' : 's'} on your schedule.`,
-    heading: 'New shifts on your schedule',
-    paragraphs: [
-      `Hi ${args.recipient.fullName},`,
-      `You were assigned to the following shift${count === 1 ? '' : 's'}:`,
-    ],
-    details: args.shifts
-      .slice()
-      .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
-      .map((shift, index) => [`Shift ${index + 1}`, describe(shift)]),
-    buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
-  });
+  return message(
+    'ADMIN_BROADCAST',
+    args.recipient,
+    `You have ${count} new shift${count === 1 ? '' : 's'}`,
+    {
+      preheader: `${count} new shift${count === 1 ? '' : 's'} on your schedule.`,
+      heading: 'New shifts on your schedule',
+      paragraphs: [
+        `Hi ${args.recipient.fullName},`,
+        `You were assigned to the following shift${count === 1 ? '' : 's'}:`,
+      ],
+      details: args.shifts
+        .slice()
+        .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
+        .map((shift, index) => [`Shift ${index + 1}`, describe(shift)]),
+      buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+    },
+  );
 }
