@@ -20,7 +20,19 @@ async function start() {
     return;
   }
   // Completes a redirect sign-in (mobile) before the first render.
-  await initMsal();
+  try {
+    await initMsal();
+  } catch (error) {
+    // MSAL couldn't start (e.g. missing VITE_AZURE_AD_* values): show why instead of a blank page.
+    console.error(error);
+    root.render(
+      <p style={{ padding: 24, fontFamily: 'system-ui' }}>
+        RX Shift Manager couldn’t start sign-in:{' '}
+        {error instanceof Error ? error.message : String(error)}
+      </p>,
+    );
+    return;
+  }
   root.render(
     <StrictMode>
       <MsalProvider instance={msalInstance}>
