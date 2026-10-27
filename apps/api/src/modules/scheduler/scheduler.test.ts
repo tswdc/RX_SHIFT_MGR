@@ -153,3 +153,14 @@ describe('reminder worker', () => {
     expect(await sendShiftReminders()).toEqual({ sent: 0, failed: 0 });
   });
 });
+
+describe('admins who also work shifts', () => {
+  it('only schedules admins who work shifts', async () => {
+    const working = await createUser('ADMIN', { worksShifts: true });
+    const { from, to } = await createWeek();
+    const res = await run({ from, to, dryRun: true });
+    const ids = new Set<string>(res.body.assignments.map((a: { userId: string }) => a.userId));
+    expect(ids.has(working.id)).toBe(true);
+    expect(ids.has(admin.id)).toBe(false);
+  });
+});

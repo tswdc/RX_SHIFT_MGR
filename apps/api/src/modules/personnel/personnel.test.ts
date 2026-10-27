@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../lib/prisma';
-import { api, createShiftFor, createUser, resetDatabase, type TestUser } from '../../test/helpers';
+import {
+  api,
+  createShift,
+  createShiftFor,
+  createTag,
+  createUser,
+  resetDatabase,
+  type TestUser,
+} from '../../test/helpers';
 
 let admin: TestUser;
 
@@ -162,5 +170,72 @@ describe('deletion', () => {
     const res = await api().delete(`/api/personnel/${person.id}`).set('Authorization', admin.auth);
     expect(res.status).toBe(409);
     expect(res.body.error.message).toMatch(/Deactivate/);
+  });
+});
+
+describe('admins who also work shifts', () => {
+  it('defaults new admins to non-pharmacist and always treats pharmacy staff as working', async () => {
+    const post = (body: Record<string, unknown>) =>
+      api().post('/api/personnel').set('Authorization', admin.auth).send(body);
+    const plain = await post({ email: 'a1@pharmacy.test', fullName: 'A One', role: 'ADMIN' });
+    expect(plain.body.worksShifts).toBe(false);
+    const both = await post({
+      email: 'a2@pharmacy.test',
+      fullName: 'A Two',
+      role: 'ADMIN',
+      worksShifts: true,
+    });
+    expect(both.body.worksShifts).toBe(true);
+    const pharmacist = await post({
+      email: 'p1@pharmacy.test',
+      fullName: 'P One',
+      role: 'PHARMACY',
+      worksShifts: false,
+    });
+    expect(pharmacist.body.worksShifts).toBe(true);
+  });
+
+  it('cannot assign an admin who does not work shifts, but can assign one who does', async () => {
+    const off = await createUser('ADMIN');
+    const on = await createUser('ADMIN', { worksShifts: true });
+    const shift = await createShift((await createTag('Morning Shift')).id, 72);
+    const assignTo = (userId: string) =>
+      api()
+        .post(`/api/shifts/${shift.id}/assignments`)
+        .set('Authorization', admin.auth)
+        .send({ userId });
+    expect((await assignTo(off.id)).status).toBe(404);
+    expect((await assignTo(on.id)).status).toBe(201);
+  });
+
+  it('releases future seats when an admin stops working shifts', async () => {
+    const both = await createUser('ADMIN', { worksShifts: true });
+    const future = await createShiftFor(both.id, 72);
+    const res = await api()
+      .patch(`/api/personnel/${both.id}`)
+      .set('Authorization', admin.auth)
+      .send({ worksShifts: false });
+    expect(res.status).toBe(200);
+    expect(res.body.person.worksShifts).toBe(false);
+    expect(await prisma.shiftAssignment.findUnique({ where: { id: future } })).toBeNull();
+  });
+
+  it('keeps working when promoted to admin and resets to true when demoted', async () => {
+    const pharmacist = await createUser('PHARMACY');
+    const promoted = await api()
+      .patch(`/api/personnel/${pharmacist.id}`)
+      .set('Authorization', admin.auth)
+      .send({ role: 'ADMIN' });
+    expect(promoted.body.person).toMatchObject({ role: 'ADMIN', worksShifts: true });
+    const off = await api()
+      .patch(`/api/personnel/${pharmacist.id}`)
+      .set('Authorization', admin.auth)
+      .send({ worksShifts: false });
+    expect(off.body.person.worksShifts).toBe(false);
+    const demoted = await api()
+      .patch(`/api/personnel/${pharmacist.id}`)
+      .set('Authorization', admin.auth)
+      .send({ role: 'PHARMACY' });
+    expect(demoted.body.person).toMatchObject({ role: 'PHARMACY', worksShifts: true });
   });
 });

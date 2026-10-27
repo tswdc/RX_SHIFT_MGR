@@ -13,6 +13,7 @@ export interface ResolvedUser {
   email: string;
   fullName: string;
   role: Role;
+  worksShifts: boolean;
   azureAdObjectId: string;
 }
 
@@ -76,6 +77,7 @@ export async function resolveUser(
     email: user.email,
     fullName: user.fullName,
     role: user.role,
+    worksShifts: user.worksShifts,
     azureAdObjectId: user.azureAdObjectId,
   };
 }

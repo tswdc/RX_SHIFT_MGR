@@ -19,6 +19,7 @@ export interface Me {
   email: string;
   fullName: string;
   role: Role;
+  worksShifts: boolean;
 }
 
 export interface ShiftFilters {

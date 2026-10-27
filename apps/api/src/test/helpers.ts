@@ -36,7 +36,7 @@ export interface TestUser {
 /** Create a linked, active user and return an Authorization header for them. */
 export async function createUser(
   role: Role,
-  overrides: { email?: string; fullName?: string; isActive?: boolean } = {},
+  overrides: { email?: string; fullName?: string; isActive?: boolean; worksShifts?: boolean } = {},
 ): Promise<TestUser> {
   const oid = randomUUID();
   const email = overrides.email ?? `${role.toLowerCase()}-${oid.slice(0, 8)}@pharmacy.test`;
@@ -45,6 +45,7 @@ export async function createUser(
       email,
       fullName: overrides.fullName ?? `${role} ${oid.slice(0, 4)}`,
       role,
+      worksShifts: overrides.worksShifts ?? role === 'PHARMACY',
       isActive: overrides.isActive ?? true,
       azureAdObjectId: oid,
     },
