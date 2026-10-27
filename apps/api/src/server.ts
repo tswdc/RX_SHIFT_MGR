@@ -1,8 +1,12 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { startJobs } from './jobs';
+import { getTokenCipher } from './lib/crypto.service';
 import { logger } from './lib/logger';
 import { prisma } from './lib/prisma';
+
+// Fail at startup, not on the first email, if the token vault key is unusable.
+getTokenCipher();
 
 const server = createApp().listen(env.API_PORT, () => {
   logger.info(`API listening on http://localhost:${env.API_PORT}`);
