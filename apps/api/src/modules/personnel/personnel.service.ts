@@ -22,6 +22,7 @@ export function toPersonnelDto(user: User): PersonnelDto {
     email: user.email,
     fullName: user.fullName,
     role: user.role,
+    worksShifts: user.worksShifts,
     isActive: user.isActive,
     isLinked: user.azureAdObjectId !== null,
     createdAt: user.createdAt.toISOString(),
@@ -57,7 +58,7 @@ export async function listPersonnel(query: ListQuery): Promise<Paginated<Personn
 export async function listCoworkers(): Promise<CoworkerDto[]> {
   const users = await prisma.user.findMany({
     where: { isActive: true },
-    select: { id: true, fullName: true, email: true, role: true },
+    select: { id: true, fullName: true, email: true, role: true, worksShifts: true },
     orderBy: { fullName: 'asc' },
   });
   return users;
@@ -83,7 +84,9 @@ async function assertEmailAvailable(tx: Tx, email: string, exceptId?: string): P
 export async function createPersonnel(data: CreateData): Promise<PersonnelDto> {
   return prisma.$transaction(async (tx) => {
     await assertEmailAvailable(tx, data.email);
-    const user = await tx.user.create({ data });
+    // Pharmacy staff always work shifts; an admin only when asked.
+    const worksShifts = data.role === 'PHARMACY' ? true : (data.worksShifts ?? false);
+    const user = await tx.user.create({ data: { ...data, worksShifts } });
     return toPersonnelDto(user);
   });
 }
@@ -112,7 +115,7 @@ export interface DeactivationEffects {
  * Side effects of taking someone off the roster: their open swap requests are
  * cancelled and their upcoming seats are released (past assignments stay as history).
  */
-async function releaseUserCommitments(
+export async function releaseUserCommitments(
   tx: Tx,
   userId: string,
   now: Date,
@@ -163,10 +166,15 @@ export async function updatePersonnel(
       await assertEmailAvailable(tx, changes.email, id);
     }
 
-    const deactivating = current.isActive && changes.isActive === false;
-    const effects = deactivating ? await releaseUserCommitments(tx, id, new Date()) : null;
+    const role = changes.role ?? current.role;
+    const worksShifts = role === 'PHARMACY' ? true : (changes.worksShifts ?? current.worksShifts);
 
-    const updated = await tx.user.update({ where: { id }, data: changes });
+    const deactivating = current.isActive && changes.isActive === false;
+    const leavingShifts = current.worksShifts && !worksShifts;
+    const effects =
+      deactivating || leavingShifts ? await releaseUserCommitments(tx, id, new Date()) : null;
+
+    const updated = await tx.user.update({ where: { id }, data: { ...changes, worksShifts } });
     return { person: toPersonnelDto(updated), effects };
   });
 }

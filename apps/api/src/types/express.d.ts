@@ -8,6 +8,7 @@ declare global {
       email: string;
       fullName: string;
       role: Role;
+      worksShifts: boolean;
       azureAdObjectId: string;
     }
 

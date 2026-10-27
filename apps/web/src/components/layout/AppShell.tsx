@@ -30,7 +30,10 @@ export function AppShell() {
   const { signOut, accountName } = useAuth();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const pending = usePendingForMe(me?.id);
-  const items = NAV_ITEMS.filter((item) => !item.adminOnly || me?.role === 'ADMIN');
+  const items = NAV_ITEMS.filter(
+    (item) =>
+      (!item.adminOnly || me?.role === 'ADMIN') && (!item.shiftsOnly || me?.worksShifts !== false),
+  );
 
   const toggle = () => {
     setCollapsed((value) => {
@@ -89,7 +92,13 @@ export function AppShell() {
               <div className="truncate font-medium text-foreground">
                 {me?.fullName ?? accountName}
               </div>
-              <div>{me?.role === 'ADMIN' ? 'Administrator' : 'Pharmacist'}</div>
+              <div>
+                {me?.role !== 'ADMIN'
+                  ? 'Pharmacist'
+                  : me.worksShifts
+                    ? 'Administrator · Pharmacist'
+                    : 'Administrator'}
+              </div>
             </div>
           )}
           <button

@@ -88,6 +88,12 @@ describe('role-based access', () => {
     const res = await api().get('/api/personnel/coworkers').set('Authorization', pharmacist.auth);
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(1);
-    expect(Object.keys(res.body[0]).sort()).toEqual(['email', 'fullName', 'id', 'role']);
+    expect(Object.keys(res.body[0]).sort()).toEqual([
+      'email',
+      'fullName',
+      'id',
+      'role',
+      'worksShifts',
+    ]);
   });
 });

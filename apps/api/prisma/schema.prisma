@@ -65,6 +65,9 @@ model User {
   email           String   @unique @db.VarChar(320)
   fullName        String   @db.VarChar(200)
   role            Role     @default(PHARMACY)
+  /// Whether the person works pharmacy shifts (assignable, auto-scheduled, can swap).
+  /// Always true for PHARMACY users; an ADMIN may be either.
+  worksShifts     Boolean  @default(true)
   /// Deactivated users cannot sign in and are never picked by the auto-scheduler.
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now()) @db.Timestamptz(3)

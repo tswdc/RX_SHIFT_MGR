@@ -187,7 +187,7 @@ function AssignPharmacist({ shift }: { shift: ShiftDto }) {
   const [userId, setUserId] = useState('');
   const [notify, setNotify] = useState(true);
   const taken = new Set(shift.assignments.map((a) => a.userId));
-  const candidates = coworkers.filter((c) => !taken.has(c.id));
+  const candidates = coworkers.filter((c) => c.worksShifts && !taken.has(c.id));
 
   const assign = useApiMutation(
     () => api.post(`/shifts/${shift.id}/assignments`, { userId }, { notify }),

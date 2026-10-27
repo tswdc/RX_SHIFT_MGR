@@ -120,11 +120,13 @@ export function SchedulePage() {
             className="md:w-56"
           >
             <option value="">All pharmacists</option>
-            {coworkers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.fullName}
-              </option>
-            ))}
+            {coworkers
+              .filter((c) => c.worksShifts)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.fullName}
+                </option>
+              ))}
           </Select>
           <CheckboxRow
             label="Only my shifts"

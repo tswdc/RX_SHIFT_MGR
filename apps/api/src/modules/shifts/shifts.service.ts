@@ -302,7 +302,7 @@ export async function assignUser(
   const { shift, user } = await prisma.$transaction(async (tx) => {
     const shift = await lockShift(tx, shiftId);
     const user = await tx.user.findUnique({ where: { id: userId } });
-    if (!user || !user.isActive) throw notFound('Active pharmacist not found');
+    if (!user || !user.isActive || !user.worksShifts) throw notFound('Active pharmacist not found');
     if (shift.assignments.some((a) => a.userId === userId)) {
       throw conflict(`${user.fullName} is already assigned to this shift`);
     }
