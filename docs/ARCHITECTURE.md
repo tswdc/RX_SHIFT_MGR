@@ -94,6 +94,74 @@ Personnel rules:
   API registration to have the `User.Read.All` application permission with
   admin consent; without a client secret it returns 501.
 
+## API (Phase 3)
+
+| Method            | Path                                        | Role      | Purpose                                                                                                           |
+| ----------------- | ------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------- |
+| GET               | `/api/shift-tags`                           | any       | Tags with default times/headcount                                                                                 |
+| POST/PATCH/DELETE | `/api/shift-tags[/:id]`                     | ADMIN     | Manage tags (in-use tags can't be deleted)                                                                        |
+| GET               | `/api/shifts?from&to`                       | any       | Calendar feed (≤ 62 days) with capacity, assignees, swap flags; filters `tagId`, `userId`, `mine`, `understaffed` |
+| POST              | `/api/shifts`                               | ADMIN     | One shift on a local date; times/headcount default from the tag                                                   |
+| POST              | `/api/shifts/recurring`                     | ADMIN     | Clone a slot onto chosen weekdays over a range (≤ 1 year)                                                         |
+| PATCH/DELETE      | `/api/shifts/:id`                           | ADMIN     | Edit / delete one shift                                                                                           |
+| PATCH/DELETE      | `/api/shifts/series/:groupId`               | ADMIN     | Edit / delete a series from `fromDate` (default today)                                                            |
+| POST              | `/api/shifts/:id/assignments`               | ADMIN     | Assign a pharmacist (`?notify=false` to skip email)                                                               |
+| DELETE            | `/api/shifts/:id/assignments/:assignmentId` | ADMIN     | Unassign                                                                                                          |
+| GET               | `/api/assignments/me`                       | any       | My shifts with co-workers, `canSwap` and the reason when locked                                                   |
+| POST              | `/api/scheduler/auto-assign`                | ADMIN     | Fair auto-assign `{ from, to, dryRun?, notify?, minRestHours? }`                                                  |
+| GET               | `/api/swaps`                                | any       | My requests (`direction=sent\|received\|all`, `status`)                                                           |
+| GET               | `/api/swaps/options?assignmentId=`          | any       | Colleagues' shifts I could swap with right now                                                                    |
+| POST              | `/api/swaps`                                | any       | Propose `{ requesterAssignmentId, targetAssignmentId }`                                                           |
+| POST              | `/api/swaps/:id/cancel`                     | requester | Cancel while PENDING                                                                                              |
+| POST              | `/api/swaps/:id/accept` \| `/decline`       | target    | Respond while signed in                                                                                           |
+| GET               | `/api/public/swaps/link?requestId&token`    | link      | What the email link page shows                                                                                    |
+| POST              | `/api/public/swaps/respond`                 | link      | `{ requestId, token, decision: ACCEPT\|DECLINE }`                                                                 |
+| GET               | `/api/analytics/summary?from&to`            | any       | Totals, open/filled seats, per tag, my counts; per-pharmacist for admins                                          |
+
+### Swap engine
+
+Every rule is checked when the request is created and again inside the
+acceptance transaction, after row-locking the request and both assignments:
+
+1. Both assignments exist, belong to the users on the request, are on
+   different shifts, and the target is an active PHARMACY user.
+2. **One-level limit:** if either has `isSwapped = true` → 400 _"Shifts that
+   have already been swapped once cannot be swapped again"_.
+3. **24-hour rule:** now ≤ (earlier start − 24 h). The request stores this as
+   `expiresAt`; answering later marks it EXPIRED, and a job expires idle ones.
+4. **Single active request:** neither assignment is in another PENDING request,
+   on either side.
+5. **Co-worker / overlap:** neither person already works the shift they would
+   receive, and neither would end up with time-overlapping shifts.
+
+Accepting swaps `userId` on both rows, sets `isSwapped = true`,
+`swappedFromUserId` and `reminderSent = false` on both, marks the request
+ACCEPTED and clears the token, all in one `prisma.$transaction`; then both
+people are emailed. Declining leaves `isSwapped = false`. Cancelling (requester
+only, PENDING only) clears the token; opening the old email link then shows
+_"This swap request was cancelled by the requester."_
+
+When an admin moves, deletes or unassigns a shift, pending swaps on it are
+cancelled and both people are told why. Moving a shift also re-arms reminders.
+
+### Background jobs (`CRON_ENABLED=true`, run on one instance)
+
+- **Reminders** (`REMINDER_CRON`, every 15 min): assignments whose shift starts
+  between now + 23 h 45 m and now + 24 h 15 m with `reminderSent = false`.
+  Each row is claimed (`reminderSent` false → true) before its email is sent, so
+  overlapping runs never double-send; a failed send releases the claim for the
+  next run.
+- **Swap expiry** (`SWAP_EXPIRY_CRON`, every 5 min): PENDING requests past
+  `expiresAt` become EXPIRED and the requester is told.
+
+### Emails
+
+`apps/api/src/emails`: a single-column, table-based layout (max 560 px) with
+full-width 48 px buttons and a plain-text part. Templates: swap request
+(Agree/Decline), cancelled, accepted (both parties), declined, expired, 24-hour
+reminder ("Upcoming Shift Tomorrow"), and new assignments. `EMAIL_TRANSPORT=log`
+logs instead of sending.
+
 ## Repository layout
 
 npm workspaces monorepo. `@rx/shared` ships TypeScript source and is compiled
@@ -131,13 +199,13 @@ RX_SHIFT_MGR/
 │   │       │   ├── auth/         # Entra token verifier, user resolver, GET /api/auth/me
 │   │       │   ├── personnel/    # CRUD + CSV/XLSX bulk import
 │   │       │   ├── shift-tags/   # (P3)
-│   │       │   ├── shifts/       # (P3) CRUD, recurring series, capacity
-│   │       │   ├── assignments/  # (P3) manual assign/unassign, my shifts
-│   │       │   ├── scheduler/    # (P3) fair auto-assign engine
-│   │       │   ├── swaps/        # (P3) create / cancel / accept / decline
-│   │       │   └── analytics/    # (P3) summary + per-pharmacist tag counts
-│   │       ├── emails/           # (P3) mailer + responsive single-column templates
-│   │       └── jobs/             # (P3) reminder worker, swap expiry
+│   │       │   ├── shifts/       # CRUD, recurring series, capacity
+│   │       │   ├── assignments/  # manual assign/unassign, my shifts
+│   │       │   ├── scheduler/    # fair auto-assign engine
+│   │       │   ├── swaps/        # create / cancel / accept / decline
+│   │       │   └── analytics/    # summary + per-pharmacist tag counts
+│   │       ├── emails/           # mailer + responsive single-column templates
+│   │       └── jobs/             # reminder worker, swap expiry
 │   └── web/                      # @rx/web: React PWA
 │       ├── index.html            # manifest link + iOS home-screen meta
 │       ├── vite.config.ts        # Tailwind, PWA (Workbox), /api dev proxy
@@ -146,18 +214,45 @@ RX_SHIFT_MGR/
 │       │   ├── manifest.json     # PWA manifest
 │       │   └── icons/            # 192/512/maskable/apple-touch + SVG
 │       └── src/
-│           ├── main.tsx
-│           ├── app/              # (P4) providers, router, AppShell
+│           ├── main.tsx          # initMsal() (finishes redirect sign-in), then MsalProvider + App
+│           ├── app/              # App (providers, router, roster gate), UpdatePrompt (PWA)
 │           ├── components/
-│           │   ├── ui/           # (P4) shadcn primitives: button, drawer (vaul), dialog, ...
-│           │   ├── layout/       # (P4) BottomNav (<768px), Sidebar (≥768px)
-│           │   ├── calendar/     # (P4) AdaptiveCalendar, CapacityBadge, AvatarStack
-│           │   ├── shifts/ swaps/ admin/
-│           ├── features/         # (P4) schedule, my-shifts, swaps, summary, admin, auth
-│           ├── hooks/            # (P4) useIsDesktop, useResponsiveSheet
-│           ├── lib/              # utils (cn), (P4) api client, msal config
+│           │   ├── ui/           # button, badge, card, form, ResponsiveDialog (Radix dialog / vaul drawer), avatar-stack
+│           │   ├── layout/       # AppShell: bottom nav (<768px), collapsible sidebar (≥768px)
+│           │   ├── calendar/     # CalendarView (FullCalendar, lazy), AgendaView (week ribbon + swipe)
+│           │   ├── shifts/       # ShiftCard, CapacityBadge, SwapLockedBadge, ShiftDetails/ShiftForm/AutoAssign sheets
+│           │   └── swaps/        # SwapRequestCard (accept / decline / cancel)
+│           ├── features/         # schedule, my-shifts (+ SwapDrawer), swaps, summary, admin, auth, public (email links)
+│           ├── hooks/            # useMediaQuery, useIsDesktop
+│           ├── lib/              # api client, msal, auth (MSAL or e2e fake), queries, mutations, dates (pharmacy TZ)
 │           └── styles/index.css  # Tailwind 4 theme tokens, 44px `tap` spacing
 ```
+
+## Web app (Phase 4)
+
+| Route            | Who      | What                                                                                                                         |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `/schedule`      | everyone | Calendar (Month/Week on desktop, Day on phones) or agenda list; filters by tag, pharmacist, mine, understaffed               |
+| `/my-shifts`     | everyone | Upcoming assignments, co-workers, Swap drawer (valid options only), "Swapped (Locked)" badge, My swaps drawer with Cancel    |
+| `/swaps`         | everyone | Received (Accept/Decline), Sent (Cancel), History                                                                            |
+| `/summary`       | everyone | Seats filled/open per tag, own counts; admins also see every pharmacist's tag balance                                        |
+| `/admin`         | ADMIN    | Personnel (table on desktop, cards on phones; add/edit/deactivate/delete; CSV/XLSX import with dry run) and shift tags       |
+| `/swaps/respond` | anyone   | Email-link landing page: shows the request, changes it only when the button is pressed (no sign-in, token is the credential) |
+
+Admins also get **New shift** (single or recurring), shift editing (this shift or this and later in the series),
+staffing from the shift sheet, and **Auto-assign** (preview with the resulting balance, then confirm).
+
+- **Responsive rules**: below 768px the app uses a bottom tab bar, the agenda list by default, and bottom
+  sheets (vaul) for every dialog; at 768px and up it uses a collapsible sidebar, the calendar grid and
+  centred dialogs. Every interactive element is at least 44×44px; inputs use 16px text on phones so iOS
+  doesn't zoom.
+- **Time zone**: all dates are shown and picked in `VITE_APP_TIMEZONE` (must equal the API's
+  `APP_TIMEZONE`), so a phone set to another zone still shows 08:00–16:00 for the Morning Shift.
+- **Sign-in**: MSAL redirect flow on phones and installed PWAs (popups are unreliable there), popup with
+  redirect fallback on desktop. Tokens are cached in localStorage and refreshed silently.
+- **Data**: TanStack Query; every mutation refreshes shifts, my assignments, swaps and the summary.
+- **Local end-to-end mode**: `vite --mode e2e` replaces MSAL with a fake sign-in that only a test API
+  harness (using `createApp({ verifyToken })` with test tokens) accepts. Production builds never include it.
 
 ## Data model
 
@@ -181,19 +276,31 @@ seat). Times are `timestamptz`; `ShiftTag` default times are wall-clock
 Database errors raised by these rules use SQLSTATE `23514`/`23505`; the API's
 error handler maps them to 400/409 responses.
 
-## Fair auto-assignment (Phase 3)
+## Fair auto-assignment
 
 For a date range: load active `PHARMACY` users and their assignments in the
 range, tallied per tag and in total. Walk open seats chronologically; for each,
 drop candidates already on the shift or holding an overlapping assignment, then
-sort by (count for this shift's tag ↑, total in range ↑, deterministic rotation
-seeded by the shift id). Take the first, update the in-memory tallies, and write
-all assignments in one `prisma.$transaction`. Seats with no eligible candidate
-are reported back as unfilled rather than silently skipped.
+sort by (count for this shift's tag ↑, total in range ↑, round-robin rotation
+seeded per period). Take the first, update the in-memory tallies, and write all
+assignments in one `prisma.$transaction`. Seats with no eligible candidate are
+reported back as unfilled rather than silently skipped.
+
+- The engine is a pure function (`modules/scheduler/fairAssign.ts`) with its
+  own unit tests; the service only loads data and saves the picks.
+- Shifts that already started are left alone; their assignments still count
+  toward fairness.
+- Assignments just outside the period still block overlaps but don't count
+  toward the period's tallies.
+- `minRestHours` (default 0) adds a required gap between a person's shifts, for
+  example 8 to stop back-to-back Morning + Evening doubles.
+- The period's shifts are row-locked and a global advisory lock serialises
+  runs, so manual edits and a second run can't interleave. `dryRun` previews
+  the result without saving; `notify` emails each person one summary.
 
 ## Delivery phases
 
 1. **Architecture, PWA setup, schema** (done)
 2. **Backend core and auth** (done): Entra ID middleware, RBAC, Personnel CRUD + import
-3. Shift engine, fair scheduler, swap engine, emails, cron
-4. Mobile-first frontend
+3. **Shift engine, fair scheduler, swap engine, emails, cron** (done)
+4. **Mobile-first frontend** (done): see [Web app](#web-app-phase-4)

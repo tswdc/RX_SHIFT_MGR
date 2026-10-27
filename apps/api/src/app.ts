@@ -11,7 +11,13 @@ import { authenticate } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
 import { createEntraTokenVerifier, type TokenVerifier } from './modules/auth/tokenVerifier';
+import { analyticsRouter } from './modules/analytics/analytics.routes';
+import { assignmentsRouter } from './modules/assignments/assignments.routes';
 import { personnelRouter } from './modules/personnel/personnel.routes';
+import { schedulerRouter } from './modules/scheduler/scheduler.routes';
+import { shiftTagsRouter } from './modules/shift-tags/shiftTags.routes';
+import { shiftsRouter } from './modules/shifts/shifts.routes';
+import { publicSwapsRouter, swapsRouter } from './modules/swaps/swaps.routes';
 
 export interface AppDependencies {
   /** Override Entra ID token verification (tests). */
@@ -47,6 +53,18 @@ export function createApp(deps: AppDependencies = {}): Express {
     res.json({ status: 'ok' });
   });
 
+  // Email-link swap responses: no sign-in, so a tighter limit against token guessing.
+  app.use(
+    '/api/public/swaps',
+    rateLimit({
+      windowMs: 15 * 60_000,
+      limit: 30,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+    }),
+    publicSwapsRouter,
+  );
+
   const api = express.Router();
   api.use(
     rateLimit({
@@ -59,7 +77,12 @@ export function createApp(deps: AppDependencies = {}): Express {
   api.use(authenticate(verifyToken, { autoProvision: env.AZURE_AD_AUTO_PROVISION }));
   api.use('/auth', authRouter);
   api.use('/personnel', personnelRouter);
-  // Phase 3: /shift-tags, /shifts, /assignments, /scheduler, /swaps, /analytics.
+  api.use('/shift-tags', shiftTagsRouter);
+  api.use('/shifts', shiftsRouter);
+  api.use('/assignments', assignmentsRouter);
+  api.use('/scheduler', schedulerRouter);
+  api.use('/swaps', swapsRouter);
+  api.use('/analytics', analyticsRouter);
 
   app.use('/api', api);
   app.use(notFoundHandler);
