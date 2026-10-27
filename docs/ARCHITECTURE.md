@@ -39,7 +39,10 @@ shift swaps with email Accept/Decline links.
    back to a case-insensitive email match on first sign-in (and stores the
    `oid`). Inactive or unknown users get 403 unless `AZURE_AD_AUTO_PROVISION=true`.
 4. `requireRole('ADMIN')` guards admin routes. Role lives in our database, not
-   in Entra ID, so admins manage it from the Personnel screen.
+   in Entra ID, so admins manage it from the Personnel screen. An admin can also
+   be a pharmacist (`User.worksShifts`): only people with `worksShifts` can be
+   assigned shifts, auto-scheduled, counted per pharmacist and swap partners.
+   Pharmacy staff always work shifts; new admins default to not working them.
 
 The Entra access token is the session: it is short-lived, MSAL refreshes it
 silently, and the API stays stateless (no server session store to scale).
@@ -65,7 +68,7 @@ Errors are JSON `{ "error": { "code", "message", "details?" } }`.
 | GET    | `/api/auth/me`                           | any    | Signed-in user's profile and role                                         |
 | GET    | `/api/personnel/coworkers`               | any    | Active staff (id, name, email, role)                                      |
 | GET    | `/api/personnel`                         | ADMIN  | Search/filter/paginate (`search`, `role`, `isActive`, `page`, `pageSize`) |
-| POST   | `/api/personnel`                         | ADMIN  | Add a person (`email`, `fullName`, `role`, `isActive`)                    |
+| POST   | `/api/personnel`                         | ADMIN  | Add a person (`email`, `fullName`, `role`, `worksShifts`, `isActive`)     |
 | GET    | `/api/personnel/:id`                     | ADMIN  | One person                                                                |
 | PATCH  | `/api/personnel/:id`                     | ADMIN  | Edit, change role, activate/deactivate                                    |
 | DELETE | `/api/personnel/:id`                     | ADMIN  | Delete someone with no shift history                                      |
@@ -88,7 +91,7 @@ Personnel rules:
   `name`, ...), semicolon CSVs and a UTF-8 BOM are handled, a blank role means
   PHARMACY, and every bad row (invalid email, missing name, unknown role,
   duplicate in the file) is reported with its spreadsheet row number. Existing
-  people keep their active status; only name and role are updated. Max 2,000
+  people keep their active status; only name, role and works-shifts are updated. An optional `worksShifts` column (yes/no) lets an admin also work shifts; blank keeps the current value (new admins: no). Max 2,000
   rows / 2 MB.
 - Directory lookup uses `@azure/msal-node` (client credentials) and needs the
   API registration to have the `User.Read.All` application permission with

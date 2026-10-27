@@ -214,6 +214,7 @@ function PersonBadges({ person }: { person: PersonnelDto }) {
       <Badge variant={person.role === 'ADMIN' ? 'default' : 'outline'}>
         {ROLE_LABEL[person.role]}
       </Badge>
+      {person.role === 'ADMIN' && person.worksShifts && <Badge variant="outline">Pharmacist</Badge>}
       {!person.isActive && <Badge variant="destructive">Inactive</Badge>}
       {person.isActive && !person.isLinked && <Badge variant="warning">Not signed in yet</Badge>}
     </span>
@@ -261,17 +262,23 @@ function PersonForm({
   const [fullName, setFullName] = useState(person?.fullName ?? '');
   const [email, setEmail] = useState(person?.email ?? '');
   const [role, setRole] = useState<Role>(person?.role ?? 'PHARMACY');
+  const [worksShifts, setWorksShifts] = useState(person?.worksShifts ?? false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const save = useApiMutation(
     () => {
-      const parsed = createPersonnelSchema.safeParse({ fullName, email, role });
+      const parsed = createPersonnelSchema.safeParse({
+        fullName,
+        email,
+        role,
+        worksShifts: role === 'ADMIN' ? worksShifts : true,
+      });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Check the form');
-      const { fullName: n, email: e, role: r } = parsed.data;
+      const { fullName: n, email: e, role: r, worksShifts: w } = parsed.data;
       return person
-        ? api.patch(`/personnel/${person.id}`, { fullName: n, email: e, role: r })
-        : api.post('/personnel', { fullName: n, email: e, role: r });
+        ? api.patch(`/personnel/${person.id}`, { fullName: n, email: e, role: r, worksShifts: w })
+        : api.post('/personnel', { fullName: n, email: e, role: r, worksShifts: w });
     },
     {
       invalidate: [...PERSONNEL_KEYS],
@@ -324,6 +331,13 @@ function PersonForm({
           <option value="ADMIN">Admin</option>
         </Select>
       </Field>
+      {role === 'ADMIN' && (
+        <CheckboxRow
+          label="Also works pharmacy shifts"
+          checked={worksShifts}
+          onChange={(e) => setWorksShifts(e.target.checked)}
+        />
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={save.isPending}>
         {save.isPending ? 'Saving…' : 'Save'}
@@ -404,7 +418,7 @@ function ImportSheet({
         onOpenChange(next);
       }}
       title="Import personnel"
-      description="CSV or Excel with the columns email, fullName and role (ADMIN or PHARMACY)."
+      description="CSV or Excel with the columns email, fullName and role (ADMIN or PHARMACY). Optional worksShifts (yes or no) lets an admin also work shifts."
       footer={
         result?.dryRun && result.errors.length === 0 ? (
           <Button disabled={upload.isPending} onClick={() => upload.mutate(false)}>

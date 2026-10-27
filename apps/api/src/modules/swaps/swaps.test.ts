@@ -7,6 +7,7 @@ import {
   assign,
   createShift,
   createTag,
+  createShiftFor,
   createUser,
   linkFrom,
   resetDatabase,
@@ -361,5 +362,17 @@ describe('swap options and expiry job', () => {
           .set('Authorization', alice.auth)
       ).body,
     ).toHaveLength(0);
+  });
+});
+
+describe('swaps with admins', () => {
+  it('lets an admin who works shifts be a swap partner, but not one who does not', async () => {
+    const working = await createUser('ADMIN', { worksShifts: true });
+    const idle = await createUser('ADMIN');
+    const mine = await createShiftFor(alice.id, 100);
+    const withWorking = await createShiftFor(working.id, 120);
+    const withIdle = await createShiftFor(idle.id, 140);
+    expect((await request(alice, mine, withIdle)).status).toBe(400);
+    expect((await request(alice, mine, withWorking)).status).toBe(201);
   });
 });

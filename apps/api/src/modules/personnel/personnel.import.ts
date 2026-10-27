@@ -9,10 +9,11 @@ import {
 } from '@rx/shared';
 import { AppError, badRequest, unprocessable } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
-import { assertActiveAdminRemains } from './personnel.service';
+import { assertActiveAdminRemains, releaseUserCommitments } from './personnel.service';
 
 export const MAX_IMPORT_ROWS = 2000;
-export const IMPORT_TEMPLATE_CSV = 'email,fullName,role\njane.doe@example.com,Jane Doe,PHARMACY\n';
+export const IMPORT_TEMPLATE_CSV =
+  'email,fullName,role,worksShifts\njane.doe@example.com,Jane Doe,PHARMACY,yes\n';
 
 type ImportFormat = 'csv' | 'xlsx';
 
@@ -23,7 +24,7 @@ interface RawRow {
 }
 
 /** Map header spellings people actually use in spreadsheets onto our columns. */
-const HEADER_ALIASES: Record<string, 'email' | 'fullName' | 'role'> = {
+const HEADER_ALIASES: Record<string, 'email' | 'fullName' | 'role' | 'worksShifts'> = {
   email: 'email',
   emailaddress: 'email',
   mail: 'email',
@@ -31,6 +32,8 @@ const HEADER_ALIASES: Record<string, 'email' | 'fullName' | 'role'> = {
   name: 'fullName',
   displayname: 'fullName',
   role: 'role',
+  worksshifts: 'worksShifts',
+  pharmacist: 'worksShifts',
 };
 
 function normalizeHeader(header: string): string {
@@ -123,7 +126,7 @@ export async function parsePersonnelFile(
   const missing = ['email', 'fullName'].filter((column) => !columns.has(column));
   if (missing.length > 0) {
     throw unprocessable(
-      `Missing required column(s): ${missing.join(', ')}. Expected: email, fullName, role`,
+      `Missing required column(s): ${missing.join(', ')}. Expected: email, fullName, role (optional: worksShifts)`,
     );
   }
 
@@ -136,6 +139,7 @@ export async function parsePersonnelFile(
       email: values.email,
       fullName: values.fullName,
       role: values.role,
+      worksShifts: values.worksShifts,
     });
     if (!parsed.success) {
       errors.push({
@@ -180,9 +184,17 @@ export async function importPersonnel(
       const byEmail = new Map(existing.map((user) => [user.email, user]));
 
       const toCreate = rows.filter((row) => !byEmail.has(row.email));
+      // Pharmacy staff always work shifts; for admins a blank cell leaves the current value (new: no).
+      const worksShiftsFor = (row: PersonnelImportRow, current?: boolean) =>
+        row.role === 'PHARMACY' ? true : (row.worksShifts ?? current ?? false);
       const toUpdate = rows.filter((row) => {
         const user = byEmail.get(row.email);
-        return user && (user.fullName !== row.fullName || user.role !== row.role);
+        return (
+          user &&
+          (user.fullName !== row.fullName ||
+            user.role !== row.role ||
+            user.worksShifts !== worksShiftsFor(row, user.worksShifts))
+        );
       });
 
       const demoted = toUpdate.flatMap((row) => {
@@ -224,11 +236,23 @@ export async function importPersonnel(
 
       if (toCreate.length > 0) {
         await tx.user.createMany({
-          data: toCreate.map(({ email, fullName, role }) => ({ email, fullName, role })),
+          data: toCreate.map((row) => ({
+            email: row.email,
+            fullName: row.fullName,
+            role: row.role,
+            worksShifts: worksShiftsFor(row),
+          })),
         });
       }
-      for (const { email, fullName, role } of toUpdate) {
-        await tx.user.update({ where: { email }, data: { fullName, role } });
+      for (const row of toUpdate) {
+        const user = byEmail.get(row.email);
+        const worksShifts = worksShiftsFor(row, user?.worksShifts);
+        await tx.user.update({
+          where: { email: row.email },
+          data: { fullName: row.fullName, role: row.role, worksShifts },
+        });
+        if (user?.worksShifts && !worksShifts)
+          await releaseUserCommitments(tx, user.id, new Date());
       }
       return result;
     },

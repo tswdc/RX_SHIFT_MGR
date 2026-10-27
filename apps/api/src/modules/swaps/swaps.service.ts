@@ -164,8 +164,7 @@ async function assertSwapAllowed(
 
   if (!mine.user.isActive || !theirs.user.isActive)
     throw badRequest('Both pharmacists must be active');
-  if (theirs.user.role !== 'PHARMACY')
-    throw badRequest('Shifts can only be swapped with pharmacy staff');
+  if (!theirs.user.worksShifts) throw badRequest('Shifts can only be swapped with pharmacists');
 
   // 24-hour rule, measured from the earlier of the two shifts.
   if (now > swapDeadline(mine.shift, theirs.shift)) {
@@ -666,7 +665,7 @@ export async function listSwapOptions(
       userId: { not: userId },
       isSwapped: false,
       shiftId: { not: mine.shiftId },
-      user: { isActive: true, role: 'PHARMACY' },
+      user: { isActive: true, worksShifts: true },
       shift: { startTime: { gte: earliestStart, lte: horizon } },
     },
     include: {
