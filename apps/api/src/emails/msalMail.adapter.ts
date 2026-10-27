@@ -49,6 +49,8 @@ export interface MailAuthAdapter {
     state: string;
     codeChallenge: string;
     loginHint?: string;
+    /** `none`: no Microsoft UI at all; fails with interaction_required if consent or sign-in is needed. */
+    prompt?: 'none';
   }): Promise<string>;
   redeemAuthorizationCode(args: { code: string; codeVerifier: string }): Promise<DelegatedGrant>;
   redeemRefreshToken(refreshToken: string): Promise<DelegatedGrant>;
@@ -142,7 +144,7 @@ export function createMsalMailAdapter(): MailAuthAdapter {
       return crypto.generatePkceCodes();
     },
 
-    async buildConsentUrl({ state, codeChallenge, loginHint }) {
+    async buildConsentUrl({ state, codeChallenge, loginHint, prompt }) {
       return newClient().getAuthCodeUrl({
         scopes: ['offline_access', ...DELEGATED_MAIL_SCOPES],
         redirectUri: mailConsentRedirectUri,
@@ -150,7 +152,9 @@ export function createMsalMailAdapter(): MailAuthAdapter {
         codeChallenge,
         codeChallengeMethod: 'S256',
         responseMode: 'query',
-        prompt: 'select_account',
+        // Without a prompt, Entra ID reuses the browser's existing sign-in for
+        // loginHint and only shows a consent screen if consent is missing.
+        ...(prompt && { prompt }),
         ...(loginHint && { loginHint }),
       });
     },
