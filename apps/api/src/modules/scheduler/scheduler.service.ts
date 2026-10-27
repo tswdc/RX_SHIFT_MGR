@@ -26,17 +26,16 @@ export async function autoAssign(
       await tx.$queryRaw`
         SELECT "id" FROM "Shift" WHERE "startTime" >= ${periodStart} AND "startTime" < ${periodEnd} FOR UPDATE`;
 
-      const [shifts, candidates, tags] = await Promise.all([
-        tx.shift.findMany({
-          where: { startTime: { gte: periodStart, lt: periodEnd } },
-          include: { assignments: { select: { userId: true } } },
-        }),
-        tx.user.findMany({
-          where: { isActive: true, role: 'PHARMACY' },
-          select: { id: true, fullName: true, email: true },
-        }),
-        tx.shiftTag.findMany({ select: { id: true, name: true } }),
-      ]);
+      // Sequential: a transaction runs on one connection, which can't run queries in parallel.
+      const shifts = await tx.shift.findMany({
+        where: { startTime: { gte: periodStart, lt: periodEnd } },
+        include: { assignments: { select: { userId: true } } },
+      });
+      const candidates = await tx.user.findMany({
+        where: { isActive: true, role: 'PHARMACY' },
+        select: { id: true, fullName: true, email: true },
+      });
+      const tags = await tx.shiftTag.findMany({ select: { id: true, name: true } });
       const tagName = new Map(tags.map((t) => [t.id, t.name]));
       const shiftById = new Map(shifts.map((s) => [s.id, s]));
 
