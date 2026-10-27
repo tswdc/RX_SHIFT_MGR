@@ -6,6 +6,7 @@ interface ImportMetaEnv {
   readonly VITE_AZURE_AD_CLIENT_ID: string;
   readonly VITE_AZURE_AD_REDIRECT_URI: string;
   readonly VITE_AZURE_AD_API_SCOPE: string;
+  readonly VITE_APP_TIMEZONE: string;
 }
 
 interface ImportMeta {
