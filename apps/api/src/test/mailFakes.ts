@@ -28,9 +28,10 @@ export function fakeEntra(objectIdFor: (code: string) => string = () => 'unknown
     async createPkcePair() {
       return { verifier: 'v'.repeat(43), challenge: 'challenge' };
     },
-    async buildConsentUrl({ state, codeChallenge }) {
+    async buildConsentUrl({ state, codeChallenge, prompt }) {
       const url = new URL('https://login.example.test/authorize');
       url.searchParams.set('state', state);
+      if (prompt) url.searchParams.set('prompt', prompt);
       url.searchParams.set('code_challenge', codeChallenge);
       return url.toString();
     },

@@ -23,12 +23,14 @@ beforeEach(async () => {
 afterEach(() => setMailAuthAdapter(undefined));
 
 /** POST /start as `who`; returns the state and the nonce cookie. */
-async function start(who: TestUser) {
-  const res = await api().post('/api/mail-consent/start').set('Authorization', who.auth);
+async function start(who: TestUser, body: Record<string, unknown> = {}) {
+  const res = await api().post('/api/mail-consent/start').set('Authorization', who.auth).send(body);
   expect(res.status).toBe(200);
-  const state = new URL(res.body.authorizeUrl as string).searchParams.get('state') ?? '';
+  const url = new URL(res.body.authorizeUrl as string);
+  const state = url.searchParams.get('state') ?? '';
+  const prompt = url.searchParams.get('prompt');
   const cookie = ([] as string[]).concat(res.headers['set-cookie'] ?? [])[0] ?? '';
-  return { state, cookie: cookie.split(';')[0] ?? '', setCookie: cookie };
+  return { state, prompt, cookie: cookie.split(';')[0] ?? '', setCookie: cookie };
 }
 
 const callback = (query: Record<string, string>, cookie?: string) => {
@@ -115,6 +117,41 @@ describe('mailbox consent', () => {
     expect(openState(sealed)).toMatchObject({ userId: alice.id });
     const [iv, tag, data] = sealed.split('.');
     expect(openState(`${iv}.${tag}.${data?.slice(1)}A`)).toBeNull();
+  });
+
+  describe('automatic connect after sign-in', () => {
+    it('asks Microsoft for no UI on a silent start and returns to the page', async () => {
+      const { state, prompt, cookie } = await start(alice, { silent: true, returnTo: '/schedule' });
+      expect(prompt).toBe('none');
+      const res = await callback({ code: `code-for-${alice.oid}`, state }, cookie);
+      expect(res.headers.location).toMatch(/^https:\/\/rx\.example\.test\/schedule\?/);
+      expect(outcome(res.headers.location)).toBe('connected');
+    });
+
+    it('reports interaction_required when Microsoft needs the user', async () => {
+      const { state, cookie } = await start(alice, { silent: true, returnTo: '/schedule' });
+      for (const error of ['interaction_required', 'consent_required', 'login_required']) {
+        const res = await callback({ error, state }, cookie);
+        expect(res.headers.location).toContain('/schedule?');
+        expect(outcome(res.headers.location)).toBe('interaction_required');
+      }
+      expect(await prisma.userOAuthToken.count()).toBe(0);
+    });
+
+    it('shows the consent screen (no prompt) on a normal start', async () => {
+      const { prompt } = await start(alice);
+      expect(prompt).toBeNull();
+    });
+
+    it('only returns to app paths', async () => {
+      for (const returnTo of ['https://evil.test/x', '//evil.test', '/a?b=c']) {
+        const res = await api()
+          .post('/api/mail-consent/start')
+          .set('Authorization', alice.auth)
+          .send({ returnTo });
+        expect(res.status).toBe(400);
+      }
+    });
   });
 
   it('disconnects', async () => {
