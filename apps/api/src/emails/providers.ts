@@ -24,11 +24,14 @@ export interface OutgoingMail {
 export interface SendReceipt {
   /** Graph request-id or SMTP Message-ID. */
   messageId: string | null;
+  /** The user whose mailbox sent it, when that is not the message's own sender. */
+  mailboxUserId?: string;
 }
 
 /** Sends as the system (operations mailbox or SMTP account). */
 export interface SystemMailProvider {
-  readonly kind: Exclude<EmailProvider, 'GRAPH_API_DELEGATED'>;
+  /** GRAPH_API_DELEGATED here means an admin's mailbox (EMAIL_TRANSPORT=graph_admin). */
+  readonly kind: EmailProvider;
   send(mail: OutgoingMail): Promise<SendReceipt>;
 }
 
@@ -253,20 +256,4 @@ export function createTestSystemProvider(): SystemMailProvider {
       return { messageId: `test-${testOutbox.length}` };
     },
   };
-}
-
-/** The system provider chain EMAIL_TRANSPORT selects. */
-export function systemProvidersFromEnv(): SystemMailProvider[] {
-  if (env.NODE_ENV === 'test') return [createTestSystemProvider()];
-  switch (env.EMAIL_TRANSPORT) {
-    case 'graph':
-      return [
-        createGraphAppProvider(env.GRAPH_SENDER_MAILBOX),
-        ...(env.SMTP_HOST ? [createSmtpProvider()] : []),
-      ];
-    case 'smtp':
-      return [createSmtpProvider()];
-    case 'log':
-      return [createLogProvider()];
-  }
 }

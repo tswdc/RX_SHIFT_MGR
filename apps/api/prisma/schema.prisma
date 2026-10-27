@@ -252,13 +252,15 @@ model UserOAuthToken {
 /// reminder: assignment + shift date + type), so a cron rerun or a race that
 /// tries to send the same message twice hits the unique index instead.
 ///
-/// DB rules: attempts >= 1; GRAPH_API_DELEGATED rows name a sender when
-/// inserted (trigger); FAILED rows carry an errorMessage; idempotencyKey is 64
+/// DB rules: attempts >= 1; GRAPH_API_DELEGATED rows name a sender (the
+/// pharmacist, or the admin whose mailbox sent system mail) when they become
+/// SENT (trigger); FAILED rows carry an errorMessage; idempotencyKey is 64
 /// hex chars.
 model EmailNotificationLog {
   id                String                @id @default(uuid()) @db.Uuid
   notificationType  EmailNotificationType
-  /// The user on whose behalf the email was sent; null for system notices.
+  /// The user on whose behalf the email was sent; for system notices, the admin
+  /// whose mailbox sent it (EMAIL_TRANSPORT=graph_admin), otherwise null.
   senderUserId      String?               @db.Uuid
   recipientEmail    String                @db.VarChar(320)
   subject           String                @db.VarChar(998)
