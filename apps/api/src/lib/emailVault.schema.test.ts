@@ -121,8 +121,23 @@ describe('EmailNotificationLog', () => {
     await expect(log({ idempotencyKey })).rejects.toThrow();
   });
 
-  it('requires a sender for delegated Graph mail', async () => {
-    await expect(log({ providerUsed: 'GRAPH_API_DELEGATED' })).rejects.toThrow();
+  it('requires a sender once delegated Graph mail is SENT', async () => {
+    await expect(
+      log({ providerUsed: 'GRAPH_API_DELEGATED', deliveryStatus: 'SENT' }),
+    ).rejects.toThrow();
+    // Queued system mail for an admin mailbox: the sender is filled in on send.
+    const queued = await log({ providerUsed: 'GRAPH_API_DELEGATED' });
+    await expect(
+      prisma.emailNotificationLog.update({
+        where: { id: queued.id },
+        data: { deliveryStatus: 'SENT' },
+      }),
+    ).rejects.toThrow(/mailbox sent it/);
+    await prisma.emailNotificationLog.update({
+      where: { id: queued.id },
+      data: { deliveryStatus: 'SENT', senderUser: { connect: { id: alice.id } } },
+    });
+
     const row = await log({
       providerUsed: 'GRAPH_API_DELEGATED',
       notificationType: 'SWAP_REQUEST',
@@ -149,6 +164,7 @@ describe('EmailNotificationLog', () => {
       notificationType: 'SWAP_CANCELLED',
       senderUser: { connect: { id: bob.id } },
       providerUsed: 'GRAPH_API_DELEGATED',
+      deliveryStatus: 'SENT',
     });
     await prisma.user.delete({ where: { id: bob.id } });
     expect(await prisma.emailNotificationLog.findUnique({ where: { id: row.id } })).toMatchObject({

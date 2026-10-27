@@ -94,9 +94,13 @@ export function MailConnectionBanner() {
     >
       <Icon className="size-5 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">
-        {reconnect
-          ? 'Your mailbox connection expired. Until you reconnect, swap emails are sent by the system on your behalf.'
-          : 'Connect your mailbox so swap requests you send come from your own email address.'}
+        {data.systemSender
+          ? reconnect
+            ? 'Your mailbox connection expired, so the app can no longer send reminders and notices from it. Reconnect to resume.'
+            : 'Connect your mailbox so the app can send shift reminders and notices from it.'
+          : reconnect
+            ? 'Your mailbox connection expired. Until you reconnect, swap emails are sent by the system on your behalf.'
+            : 'Connect your mailbox so swap requests you send come from your own email address.'}
       </p>
       <div className="flex items-center gap-1">
         <Button size="sm" onClick={() => void connect()} disabled={starting}>

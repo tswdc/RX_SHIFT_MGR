@@ -6,13 +6,13 @@ import { Prisma, type EmailNotificationType, type EmailProvider } from '../gener
 import { applyNotice } from './layout';
 import {
   createGraphDelegatedProvider,
-  systemProvidersFromEnv,
   type DelegatedMailProvider,
   type OutgoingMail,
   type SendReceipt,
   type SystemMailProvider,
 } from './providers';
 import { withRetry, type RetryPolicy } from './retry';
+import { systemProvidersFromEnv } from './systemProviders';
 import { getTokenVault, type TokenVault } from './tokenVault.service';
 
 /** A rendered message plus what the service needs to route and audit it. */
@@ -157,6 +157,7 @@ export function createEmailService(deps: EmailServiceDeps): EmailService {
   async function finish(
     claimed: Claim,
     totalAttempts: number,
+    sender: string | null,
     result:
       | { ok: true; provider: EmailProvider; receipt: SendReceipt }
       | { ok: false; provider: EmailProvider; error: string },
@@ -169,6 +170,10 @@ export function createEmailService(deps: EmailServiceDeps): EmailService {
         ...(result.ok
           ? {
               deliveryStatus: 'SENT',
+              // System mail sent from an admin's mailbox records that admin.
+              ...(!sender && result.receipt.mailboxUserId
+                ? { senderUserId: result.receipt.mailboxUserId }
+                : {}),
               providerMessageId: result.receipt.messageId?.slice(0, 998) ?? null,
               errorMessage: null,
             }
@@ -216,7 +221,7 @@ export function createEmailService(deps: EmailServiceDeps): EmailService {
           );
           used += result.attempts;
           if (result.receipt) {
-            await finish(claimed, used, {
+            await finish(claimed, used, sender?.id ?? null, {
               ok: true,
               provider: 'GRAPH_API_DELEGATED',
               receipt: result.receipt,
@@ -247,7 +252,7 @@ export function createEmailService(deps: EmailServiceDeps): EmailService {
         const result = await attempt(claimed, used, () => provider.send(systemMail));
         used += result.attempts;
         if (result.receipt) {
-          await finish(claimed, used, {
+          await finish(claimed, used, sender?.id ?? null, {
             ok: true,
             provider: provider.kind,
             receipt: result.receipt,
@@ -264,7 +269,7 @@ export function createEmailService(deps: EmailServiceDeps): EmailService {
       }
 
       const last = lastResort.kind;
-      await finish(claimed, used, {
+      await finish(claimed, used, sender?.id ?? null, {
         ok: false,
         provider: last,
         error: errors.join('\n').slice(0, 4000),
