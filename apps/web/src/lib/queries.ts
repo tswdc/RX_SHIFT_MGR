@@ -1,6 +1,7 @@
 import type {
   AnalyticsSummary,
   CoworkerDto,
+  MailConnectionDto,
   MyAssignmentDto,
   Paginated,
   PersonnelDto,
@@ -39,10 +40,19 @@ export const keys = {
   swaps: ['swaps'] as const,
   summary: ['summary'] as const,
   personnel: ['personnel'] as const,
+  mailConnection: ['mail-connection'] as const,
 };
 
 export const useMe = () =>
   useQuery({ queryKey: keys.me, queryFn: () => api.get<Me>('/auth/me'), staleTime: 5 * 60_000 });
+
+/** Whether my swap emails go out from my own mailbox. */
+export const useMailConnection = () =>
+  useQuery({
+    queryKey: keys.mailConnection,
+    queryFn: () => api.get<MailConnectionDto>('/mail-consent'),
+    staleTime: 5 * 60_000,
+  });
 
 export const useShiftTags = () =>
   useQuery({

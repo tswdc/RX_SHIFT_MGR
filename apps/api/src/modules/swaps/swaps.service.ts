@@ -9,6 +9,7 @@ import {
   type SwapSideDto,
   type SwapStatus,
 } from '@rx/shared';
+import { idempotencyKey } from '../../emails/EmailService';
 import { sendEmails, type EmailMessage } from '../../emails/mailer';
 import {
   swapAcceptedEmail,
@@ -54,6 +55,25 @@ const shiftInfo = (shift: {
   startTime: shift.startTime,
   endTime: shift.endTime,
 });
+
+/**
+ * Attach routing metadata: `senderUserId` makes it peer-to-peer mail (sent from
+ * that pharmacist's mailbox when connected); the key, built from the request,
+ * the event and the recipient, stops the same notice going out twice.
+ */
+function routed(
+  email: EmailMessage,
+  requestId: string,
+  event: string,
+  recipientId: string,
+  senderUserId: string | null = null,
+): EmailMessage {
+  return {
+    ...email,
+    senderUserId,
+    idempotencyKey: idempotencyKey(requestId, email.type, event, recipientId),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // DTOs
@@ -270,15 +290,21 @@ export async function createSwapRequest(
   });
 
   await sendEmails([
-    swapRequestEmail({
-      requester: request.requester,
-      target: request.targetUser,
-      requesterShift: shiftInfo(request.requesterAssignment.shift),
-      targetShift: shiftInfo(request.targetAssignment.shift),
-      requestId: request.id,
-      token,
-      expiresAt: request.expiresAt,
-    }),
+    routed(
+      swapRequestEmail({
+        requester: request.requester,
+        target: request.targetUser,
+        requesterShift: shiftInfo(request.requesterAssignment.shift),
+        targetShift: shiftInfo(request.targetAssignment.shift),
+        requestId: request.id,
+        token,
+        expiresAt: request.expiresAt,
+      }),
+      request.id,
+      'REQUESTED',
+      request.targetUserId,
+      request.requesterId,
+    ),
   ]);
   return toSwapDto(request);
 }
@@ -305,13 +331,19 @@ export async function cancelSwapRequest(
   });
 
   await sendEmails([
-    swapCancelledEmail({
-      recipient: request.targetUser,
-      requester: request.requester,
-      target: request.targetUser,
-      requesterShift: shiftInfo(request.requesterAssignment.shift),
-      targetShift: shiftInfo(request.targetAssignment.shift),
-    }),
+    routed(
+      swapCancelledEmail({
+        recipient: request.targetUser,
+        requester: request.requester,
+        target: request.targetUser,
+        requesterShift: shiftInfo(request.requesterAssignment.shift),
+        targetShift: shiftInfo(request.targetAssignment.shift),
+      }),
+      request.id,
+      'CANCELLED',
+      request.targetUserId,
+      request.requesterId,
+    ),
   ]);
   return toSwapDto(request);
 }
@@ -357,11 +389,16 @@ export async function respondToSwapRequest(
       return {
         kind: 'expired',
         emails: [
-          swapExpiredEmail({
-            requester: request.requester,
-            target: request.targetUser,
-            requesterShift: shiftInfo(request.requesterAssignment.shift),
-          }),
+          routed(
+            swapExpiredEmail({
+              requester: request.requester,
+              target: request.targetUser,
+              requesterShift: shiftInfo(request.requesterAssignment.shift),
+            }),
+            request.id,
+            'EXPIRED',
+            request.requesterId,
+          ),
         ],
       };
     }
@@ -376,12 +413,18 @@ export async function respondToSwapRequest(
         kind: 'done',
         request: updated,
         emails: [
-          swapDeclinedEmail({
-            requester: request.requester,
-            target: request.targetUser,
-            requesterShift: shiftInfo(request.requesterAssignment.shift),
-            targetShift: shiftInfo(request.targetAssignment.shift),
-          }),
+          routed(
+            swapDeclinedEmail({
+              requester: request.requester,
+              target: request.targetUser,
+              requesterShift: shiftInfo(request.requesterAssignment.shift),
+              targetShift: shiftInfo(request.targetAssignment.shift),
+            }),
+            request.id,
+            'DECLINED',
+            request.requesterId,
+            request.targetUserId,
+          ),
         ],
       };
     }
@@ -428,18 +471,31 @@ export async function respondToSwapRequest(
       kind: 'done',
       request: updated,
       emails: [
-        swapAcceptedEmail({
-          recipient: request.requester,
-          other: request.targetUser,
-          newShift: shiftInfo(theirs.shift),
-          oldShift: shiftInfo(mine.shift),
-        }),
-        swapAcceptedEmail({
-          recipient: request.targetUser,
-          other: request.requester,
-          newShift: shiftInfo(mine.shift),
-          oldShift: shiftInfo(theirs.shift),
-        }),
+        // The answer goes to the requester from the colleague who accepted;
+        // the colleague's own confirmation is a system notice.
+        routed(
+          swapAcceptedEmail({
+            recipient: request.requester,
+            other: request.targetUser,
+            newShift: shiftInfo(theirs.shift),
+            oldShift: shiftInfo(mine.shift),
+          }),
+          request.id,
+          'ACCEPTED',
+          request.requesterId,
+          request.targetUserId,
+        ),
+        routed(
+          swapAcceptedEmail({
+            recipient: request.targetUser,
+            other: request.requester,
+            newShift: shiftInfo(mine.shift),
+            oldShift: shiftInfo(theirs.shift),
+          }),
+          request.id,
+          'ACCEPTED',
+          request.targetUserId,
+        ),
       ],
     };
   });
@@ -485,8 +541,18 @@ export async function cancelPendingSwapsForAssignments(
       reason,
     };
     return [
-      swapCancelledEmail({ ...args, recipient: request.requester }),
-      swapCancelledEmail({ ...args, recipient: request.targetUser }),
+      routed(
+        swapCancelledEmail({ ...args, recipient: request.requester }),
+        request.id,
+        'CANCELLED',
+        request.requesterId,
+      ),
+      routed(
+        swapCancelledEmail({ ...args, recipient: request.targetUser }),
+        request.id,
+        'CANCELLED',
+        request.targetUserId,
+      ),
     ];
   });
 }
@@ -504,11 +570,16 @@ export async function expireOverdueSwapRequests(now = new Date()): Promise<numbe
   });
   await sendEmails(
     overdue.map((request) =>
-      swapExpiredEmail({
-        requester: request.requester,
-        target: request.targetUser,
-        requesterShift: shiftInfo(request.requesterAssignment.shift),
-      }),
+      routed(
+        swapExpiredEmail({
+          requester: request.requester,
+          target: request.targetUser,
+          requesterShift: shiftInfo(request.requesterAssignment.shift),
+        }),
+        request.id,
+        'EXPIRED',
+        request.requesterId,
+      ),
     ),
   );
   return count;

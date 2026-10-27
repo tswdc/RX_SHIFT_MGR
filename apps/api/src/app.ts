@@ -10,6 +10,10 @@ import { prisma } from './lib/prisma';
 import { authenticate } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
+import {
+  mailConsentRouter,
+  publicMailConsentRouter,
+} from './modules/mail-consent/mailConsent.routes';
 import { createEntraTokenVerifier, type TokenVerifier } from './modules/auth/tokenVerifier';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
 import { assignmentsRouter } from './modules/assignments/assignments.routes';
@@ -65,6 +69,18 @@ export function createApp(deps: AppDependencies = {}): Express {
     publicSwapsRouter,
   );
 
+  // Microsoft redirects the browser here after mailbox consent (no bearer token).
+  app.use(
+    '/api/mail-consent/callback',
+    rateLimit({
+      windowMs: 15 * 60_000,
+      limit: 30,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+    }),
+    publicMailConsentRouter,
+  );
+
   const api = express.Router();
   api.use(
     rateLimit({
@@ -83,6 +99,7 @@ export function createApp(deps: AppDependencies = {}): Express {
   api.use('/scheduler', schedulerRouter);
   api.use('/swaps', swapsRouter);
   api.use('/analytics', analyticsRouter);
+  api.use('/mail-consent', mailConsentRouter);
 
   app.use('/api', api);
   app.use(notFoundHandler);
