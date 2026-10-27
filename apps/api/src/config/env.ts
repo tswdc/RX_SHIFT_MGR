@@ -69,6 +69,11 @@ const envSchema = z.object({
   SWAP_EXPIRY_CRON: z.string().default('*/5 * * * *'),
 
   SWAP_ACTION_TOKEN_BYTES: z.coerce.number().int().min(16).max(128).default(32),
+
+  /** AES-256-GCM key for UserOAuthToken refresh tokens: 64 hex characters. */
+  TOKEN_ENCRYPTION_KEY_HEX: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hexadecimal characters (a 256-bit key)'),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -30,6 +30,30 @@ enum SwapStatus {
   EXPIRED
 }
 
+enum EmailNotificationType {
+  SWAP_REQUEST
+  SWAP_RESPONSE
+  SWAP_CANCELLED
+  SHIFT_REMINDER
+  ADMIN_BROADCAST
+}
+
+enum EmailProvider {
+  /// Microsoft Graph /me/sendMail with the sender's own delegated token.
+  GRAPH_API_DELEGATED
+  /// Microsoft Graph /users/{operations mailbox}/sendMail (client_credentials).
+  GRAPH_API_APP
+  /// The system SMTP transport.
+  SMTP_FALLBACK
+}
+
+enum EmailDeliveryStatus {
+  QUEUED
+  SENT
+  FAILED
+  RETRYING
+}
+
 /// A member of staff, matched to an Entra ID (Azure AD) identity on sign-in.
 model User {
   id              String   @id @default(uuid()) @db.Uuid
@@ -46,10 +70,12 @@ model User {
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 
-  assignments               ShiftAssignment[]  @relation("AssignmentUser")
-  swappedFromAssignments    ShiftAssignment[]  @relation("AssignmentSwappedFrom")
-  swapRequestsSent          ShiftSwapRequest[] @relation("SwapRequester")
-  swapRequestsReceived      ShiftSwapRequest[] @relation("SwapTarget")
+  assignments            ShiftAssignment[]      @relation("AssignmentUser")
+  swappedFromAssignments ShiftAssignment[]      @relation("AssignmentSwappedFrom")
+  swapRequestsSent       ShiftSwapRequest[]     @relation("SwapRequester")
+  swapRequestsReceived   ShiftSwapRequest[]     @relation("SwapTarget")
+  oauthToken             UserOAuthToken?
+  emailsSentOnBehalf     EmailNotificationLog[]
 
   @@index([role, isActive])
 }
@@ -178,4 +204,81 @@ model ShiftSwapRequest {
   @@index([status, expiresAt])
   @@index([requesterAssignmentId])
   @@index([targetAssignmentId])
+}
+
+/// Token vault: the encrypted Entra ID refresh token used to send mail as this
+/// user through Microsoft Graph (delegated `Mail.Send`). Kept out of User so
+/// that no query on User can ever select credential material.
+///
+/// The refresh token is sealed with AES-256-GCM (src/lib/crypto.service.ts)
+/// under TOKEN_ENCRYPTION_KEY_HEX, with the owning userId bound as additional
+/// authenticated data, so a ciphertext copied onto another user's row fails
+/// to decrypt. Every write generates a fresh random 12-byte IV.
+///
+/// DB rules: iv is 24 hex chars (12 bytes) and unique across rows; an UPDATE
+/// that changes the ciphertext must also change the IV (trigger); authTag is
+/// 32 hex chars (16 bytes); the ciphertext is non-empty base64;
+/// revocationReason and revokedAt are set exactly when isRevoked is true.
+model UserOAuthToken {
+  id                    String    @id @default(uuid()) @db.Uuid
+  userId                String    @unique @db.Uuid
+  /// Base64 AES-256-GCM ciphertext of the refresh token.
+  encryptedRefreshToken String    @db.Text
+  /// Hex-encoded 12-byte GCM initialization vector, unique per write. The
+  /// unique index rejects an IV that another row already uses.
+  iv                    String    @unique @db.Char(24)
+  /// Hex-encoded 16-byte GCM authentication tag.
+  authTag               String    @db.Char(32)
+  /// Space-separated scopes granted with the token, e.g. "offline_access Mail.Send User.Read".
+  scope                 String    @db.VarChar(1000)
+  /// When the refresh token was last stored or rotated.
+  lastRefreshedAt       DateTime  @db.Timestamptz(3)
+  /// Set when Entra ID rejects the token (invalid_grant, e.g. AADSTS700082 or
+  /// AADSTS700084); the user must consent again to send as themselves.
+  isRevoked             Boolean   @default(false)
+  revocationReason      String?   @db.VarChar(2000)
+  revokedAt             DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([isRevoked])
+}
+
+/// Audit trail of every outbound email, one row per logical message.
+///
+/// idempotencyKey is a deterministic digest of the message's identity (for a
+/// reminder: assignment + shift date + type), so a cron rerun or a race that
+/// tries to send the same message twice hits the unique index instead.
+///
+/// DB rules: attempts >= 1; GRAPH_API_DELEGATED rows name a sender when
+/// inserted (trigger); FAILED rows carry an errorMessage; idempotencyKey is 64
+/// hex chars.
+model EmailNotificationLog {
+  id                String                @id @default(uuid()) @db.Uuid
+  notificationType  EmailNotificationType
+  /// The user on whose behalf the email was sent; null for system notices.
+  senderUserId      String?               @db.Uuid
+  recipientEmail    String                @db.VarChar(320)
+  subject           String                @db.VarChar(998)
+  providerUsed      EmailProvider
+  deliveryStatus    EmailDeliveryStatus   @default(QUEUED)
+  attempts          Int                   @default(1)
+  /// Graph request-id / SMTP Message-ID returned by the provider.
+  providerMessageId String?               @db.VarChar(998)
+  errorMessage      String?               @db.Text
+  /// SHA-256 hex digest identifying the logical message; null for messages
+  /// that are deliberately not deduplicated.
+  idempotencyKey    String?               @unique @db.Char(64)
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @db.Timestamptz(3)
+
+  /// SetNull keeps the audit row when a user is deleted.
+  senderUser User? @relation(fields: [senderUserId], references: [id], onDelete: SetNull)
+
+  @@index([senderUserId, createdAt])
+  @@index([deliveryStatus, createdAt])
+  @@index([notificationType, createdAt])
+  @@index([createdAt])
 }
