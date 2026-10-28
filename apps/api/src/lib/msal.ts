@@ -1,5 +1,6 @@
-import { ConfidentialClientApplication } from '@azure/msal-node';
+import { ConfidentialClientApplication, InteractionRequiredAuthError } from '@azure/msal-node';
 import { azureAdAuthority, env } from '../config/env';
+import { forbidden } from './errors';
 
 let client: ConfidentialClientApplication | undefined;
 
@@ -77,10 +78,20 @@ export async function fetchGraphProfile(userAccessToken: string): Promise<GraphP
       clientSecret: env.AZURE_AD_API_CLIENT_SECRET,
     },
   });
-  const exchanged = await client.acquireTokenOnBehalfOf({
-    oboAssertion: userAccessToken,
-    scopes: ['https://graph.microsoft.com/User.Read'],
-  });
+  const exchanged = await client
+    .acquireTokenOnBehalfOf({
+      oboAssertion: userAccessToken,
+      scopes: ['https://graph.microsoft.com/User.Read'],
+    })
+    .catch((err: unknown) => {
+      // AADSTS65001 and similar: the tenant admin has not consented to User.Read for this app.
+      if (err instanceof InteractionRequiredAuthError) {
+        throw forbidden(
+          'Microsoft has not yet granted this application permission to read your profile. Ask an administrator to grant consent for the application.',
+        );
+      }
+      throw err;
+    });
   if (!exchanged?.accessToken) throw new Error('Microsoft Graph token exchange returned no token');
 
   const url = new URL('https://graph.microsoft.com/v1.0/me');

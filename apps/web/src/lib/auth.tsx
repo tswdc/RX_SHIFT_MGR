@@ -2,7 +2,7 @@ import { BrowserAuthError, InteractionRequiredAuthError } from '@azure/msal-brow
 import { useIsAuthenticated, useMsal } from '@azure/msal-react';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { config } from './config';
-import { loginScopes, msalInstance, shouldUseRedirect } from './msal';
+import { consentScopes, loginScopes, msalInstance, shouldUseRedirect } from './msal';
 
 export interface AuthContextValue {
   isAuthenticated: boolean;
@@ -44,7 +44,7 @@ let pendingToken: Promise<string> | null = null;
 async function acquireMsalToken(): Promise<string> {
   const account = msalInstance.getActiveAccount() ?? msalInstance.getAllAccounts()[0];
   if (!account) throw new Error('Not signed in');
-  const request = { scopes: [config.apiScope], account };
+  const request = { scopes: [config.apiScope], extraScopesToConsent: consentScopes, account };
   try {
     const result = await msalInstance.acquireTokenSilent(request);
     sessionStorage.removeItem(TOKEN_REDIRECT_KEY);
@@ -94,15 +94,24 @@ function MsalAuthProvider({ children }: { children: ReactNode }) {
       getAccessToken: msalToken,
       signIn: async () => {
         if (shouldUseRedirect()) {
-          await instance.loginRedirect({ scopes: loginScopes });
+          await instance.loginRedirect({
+            scopes: loginScopes,
+            extraScopesToConsent: consentScopes,
+          });
           return;
         }
         try {
-          const result = await instance.loginPopup({ scopes: loginScopes });
+          const result = await instance.loginPopup({
+            scopes: loginScopes,
+            extraScopesToConsent: consentScopes,
+          });
           instance.setActiveAccount(result.account);
         } catch {
           // Popup blocked or closed: fall back to the redirect flow.
-          await instance.loginRedirect({ scopes: loginScopes });
+          await instance.loginRedirect({
+            scopes: loginScopes,
+            extraScopesToConsent: consentScopes,
+          });
         }
       },
       signOut: () =>
@@ -150,4 +159,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <MsalAuthProvider>{children}</MsalAuthProvider>
   );
 }
-
