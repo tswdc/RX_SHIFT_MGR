@@ -32,3 +32,4 @@ apps/api/src/generated/
 
 # local env files (keep the examples)
 !.env.example
+logs/
