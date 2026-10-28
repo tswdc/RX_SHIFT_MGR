@@ -110,12 +110,26 @@ export interface PersonnelImportRowError {
   messages: string[];
 }
 
+/** A valid row from the file and what the import does with it. */
+export interface PersonnelImportPreviewRow {
+  row: number;
+  email: string;
+  fullName: string;
+  role: z.output<typeof roleSchema>;
+  worksShifts: boolean;
+  action: 'create' | 'update' | 'unchanged';
+  /** For updates: human-readable list of what changes, e.g. "role: PHARMACY → ADMIN". */
+  changes?: string[];
+}
+
 export interface PersonnelImportResult {
   dryRun: boolean;
   totalRows: number;
   created: number;
   updated: number;
   unchanged: number;
+  /** Every valid row with the action that is (or would be) taken. */
+  rows: PersonnelImportPreviewRow[];
   errors: PersonnelImportRowError[];
 }
 
