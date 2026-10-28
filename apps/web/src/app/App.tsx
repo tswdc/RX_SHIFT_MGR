@@ -48,14 +48,14 @@ function SignedInApp() {
 /** Signed in to Entra ID, but also needs an active record on the pharmacy roster. */
 function RosterGate() {
   const me = useMe();
-  if (me.isPending) return <Spinner className="min-h-dvh" label="Signing in" />;
+  if (me.isPending) return <Spinner className="min-h-dvh" label="กำลังเข้าสู่ระบบ" />;
   if (me.error) {
     const denied =
       me.error instanceof ApiError && (me.error.status === 401 || me.error.status === 403);
     return (
       <AccessDenied
         message={
-          denied ? errorMessage(me.error) : `Couldn’t reach the server: ${errorMessage(me.error)}`
+          denied ? errorMessage(me.error) : `ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ${errorMessage(me.error)}`
         }
       />
     );

@@ -66,7 +66,7 @@ export function AppShell() {
           <img src="/icons/icon.svg" alt="" className="size-9 shrink-0" />
           {!collapsed && <span className="font-semibold">RX Shift Manager</span>}
         </div>
-        <nav className="flex flex-1 flex-col gap-1 p-2" aria-label="Main">
+        <nav className="flex flex-1 flex-col gap-1 p-2" aria-label="เมนูหลัก">
           {items.map((item) => (
             <NavLink
               key={item.to}
@@ -94,10 +94,10 @@ export function AppShell() {
               </div>
               <div>
                 {me?.role !== 'ADMIN'
-                  ? 'Pharmacist'
+                  ? 'เภสัชกร'
                   : me.worksShifts
-                    ? 'Administrator · Pharmacist'
-                    : 'Administrator'}
+                    ? 'ผู้ดูแลระบบ · เภสัชกร'
+                    : 'ผู้ดูแลระบบ'}
               </div>
             </div>
           )}
@@ -110,12 +110,12 @@ export function AppShell() {
             )}
           >
             <LogOut className="size-5" />
-            {!collapsed && 'Sign out'}
+            {!collapsed && 'ออกจากระบบ'}
           </button>
           <button
             type="button"
             onClick={toggle}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'ขยายแถบด้านข้าง' : 'ย่อแถบด้านข้าง'}
             className={cn(
               'flex min-h-tap w-full items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-accent',
               collapsed && 'justify-center px-0',
@@ -126,7 +126,7 @@ export function AppShell() {
             ) : (
               <PanelLeftClose className="size-5" />
             )}
-            {!collapsed && 'Collapse'}
+            {!collapsed && 'ย่อ'}
           </button>
         </div>
       </aside>
@@ -142,7 +142,7 @@ export function AppShell() {
             type="button"
             onClick={() => void signOut()}
             className="grid size-tap place-items-center rounded-lg hover:bg-accent"
-            aria-label="Sign out"
+            aria-label="ออกจากระบบ"
           >
             <LogOut className="size-5" />
           </button>
@@ -155,7 +155,7 @@ export function AppShell() {
 
         {/* Mobile bottom navigation */}
         <nav
-          aria-label="Main"
+          aria-label="เมนูหลัก"
           className="fixed inset-x-0 bottom-0 z-40 grid border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
           style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
         >

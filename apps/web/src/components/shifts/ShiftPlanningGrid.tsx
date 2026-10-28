@@ -77,7 +77,7 @@ export function ShiftPlanningGrid({
     : isSameDay(rangeStart, weekStart(now()));
   const step = (dir: 1 | -1) =>
     onSelectDay(isMonth ? addMonths(selectedDay, dir) : addDays(selectedDay, 7 * dir));
-  const unit = isMonth ? 'month' : 'week';
+  const unit = isMonth ? 'เดือน' : 'สัปดาห์';
 
   const [stagedAssign, setStagedAssign] = useState<
     Map<string, { shiftId: string; userId: string }>
@@ -107,7 +107,7 @@ export function ShiftPlanningGrid({
     {
       invalidate: SCHEDULE_KEYS,
       success: (result) =>
-        `Saved: ${result.assignedCount} assigned, ${result.unassignedCount} unassigned`,
+        `บันทึกแล้ว: มอบหมาย ${result.assignedCount} รายการ, ยกเลิก ${result.unassignedCount} รายการ`,
       onSuccess: () => {
         setStagedAssign(new Map());
         setStagedUnassign(new Map());
@@ -241,7 +241,7 @@ export function ShiftPlanningGrid({
             variant="ghost"
             size="icon"
             onClick={() => step(-1)}
-            aria-label={`Previous ${unit}`}
+            aria-label={`${unit}ก่อนหน้า`}
           >
             <ChevronLeft className="size-5" />
           </Button>
@@ -255,7 +255,7 @@ export function ShiftPlanningGrid({
             variant="ghost"
             size="icon"
             onClick={() => step(1)}
-            aria-label={`Next ${unit}`}
+            aria-label={`${unit}ถัดไป`}
           >
             <ChevronRight className="size-5" />
           </Button>
@@ -267,17 +267,17 @@ export function ShiftPlanningGrid({
               onClick={() => onSelectDay(now())}
               className="ml-2 h-8 text-xs"
             >
-              This {unit}
+              {unit}นี้
             </Button>
           )}
           <div className="ml-2">
             <Segmented
-              label="Grid range"
+              label="ช่วงเวลาของตาราง"
               value={span}
               onChange={onSpanChange}
               options={[
-                { value: 'week', label: 'Week' },
-                { value: 'month', label: 'Month' },
+                { value: 'week', label: 'สัปดาห์' },
+                { value: 'month', label: 'เดือน' },
               ]}
             />
           </div>
@@ -286,13 +286,13 @@ export function ShiftPlanningGrid({
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-medium text-foreground">
             <Users className="size-3.5" />
-            {eligibleStaff.length} Pharmacists
+            {eligibleStaff.length} เภสัชกร
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-medium text-foreground">
-            {sortedShifts.length} Shifts
+            {sortedShifts.length} เวร
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-medium text-foreground">
-            {totalEffectiveAssignedSeats} / {totalRequiredSeats} Seats filled
+            เติมแล้ว {totalEffectiveAssignedSeats} / {totalRequiredSeats} ตำแหน่ง
           </span>
         </div>
       </div>
@@ -300,12 +300,12 @@ export function ShiftPlanningGrid({
       {sortedShifts.length === 0 ? (
         <EmptyState
           icon={<Users />}
-          title={`No shifts found for this ${unit}`}
+          title={`ไม่พบเวรในช่วง${unit}นี้`}
         >
           {isAdmin ? (
-            <p>Create new shifts or run auto-assignment from the top buttons to plan this period.</p>
+            <p>สร้างเวรใหม่หรือจัดเวรอัตโนมัติจากปุ่มด้านบนเพื่อวางแผนช่วงเวลานี้</p>
           ) : (
-            <p>No shifts have been scheduled for this period yet.</p>
+            <p>ยังไม่มีการกำหนดเวรในช่วงเวลานี้</p>
           )}
         </EmptyState>
       ) : (
@@ -317,7 +317,7 @@ export function ShiftPlanningGrid({
                 {/* Sticky Left Corner: Pharmacists Header */}
                 <th className="sticky left-0 z-30 min-w-[180px] max-w-[220px] border-r bg-muted px-4 py-3 font-semibold text-foreground shadow-xs">
                   <div className="flex items-center justify-between">
-                    <span>Pharmacist</span>
+                    <span>เภสัชกร</span>
                     <span className="text-xs font-normal text-muted-foreground">
                       ({eligibleStaff.length})
                     </span>
@@ -350,7 +350,7 @@ export function ShiftPlanningGrid({
                             type="button"
                             onClick={() => onSelectShift(shift)}
                             className="flex max-w-full items-center gap-1 text-[11px] font-medium text-primary hover:underline"
-                            aria-label={`${shift.tag.name}, view or edit shift details`}
+                            aria-label={`${shift.tag.name} ดูหรือแก้ไขรายละเอียดเวร`}
                           >
                             <span
                               className="size-2 shrink-0 rounded-full"
@@ -374,7 +374,7 @@ export function ShiftPlanningGrid({
                           type="button"
                           onClick={() => onSelectShift(shift)}
                           className="flex items-center gap-1.5 text-left text-xs font-medium text-primary hover:underline"
-                          title="Click to view or edit shift details"
+                          title="คลิกเพื่อดูหรือแก้ไขรายละเอียดเวร"
                         >
                           <span
                             className="size-2 rounded-full shrink-0"
@@ -415,10 +415,10 @@ export function ShiftPlanningGrid({
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-xs font-semibold md:text-sm">
                             {staff.fullName}
-                            {isMe && <span className="ml-1 text-[11px] text-primary">(you)</span>}
+                            {isMe && <span className="ml-1 text-[11px] text-primary">(คุณ)</span>}
                           </div>
                           <div className="text-[11px] text-muted-foreground">
-                            {shiftCount} {shiftCount === 1 ? 'shift' : 'shifts'}
+                            {shiftCount} เวร
                           </div>
                         </div>
                       </div>
@@ -454,12 +454,12 @@ export function ShiftPlanningGrid({
                                 onClick={() => toggleAssignment(shift, staff)}
                                 title={
                                   isSwapped
-                                    ? 'Swapped shift (cannot be unassigned)'
+                                    ? 'เวรที่แลกแล้ว (ยกเลิกการมอบหมายไม่ได้)'
                                     : isPast
-                                      ? 'Shift has already started'
-                                      : `${isTicked ? 'Unassign' : 'Assign'} ${staff.fullName} - ${shift.tag.name}`
+                                      ? 'เวรเริ่มไปแล้ว'
+                                      : `${isTicked ? 'ยกเลิกการมอบหมาย' : 'มอบหมาย'} ${staff.fullName} - ${shift.tag.name}`
                                 }
-                                aria-label={`${isTicked ? 'Assigned' : 'Unassigned'} ${staff.fullName} to ${shift.tag.name}`}
+                                aria-label={`${isTicked ? 'มอบหมายแล้ว' : 'ยังไม่มอบหมาย'} ${staff.fullName} เวร ${shift.tag.name}`}
                                 className={cn(
                                   'group/cell relative flex size-9 items-center justify-center rounded-lg border transition-all',
                                   isSwapped &&
@@ -541,17 +541,17 @@ export function ShiftPlanningGrid({
               {totalStaged}
             </span>
             <span>
-              {totalStaged === 1 ? '1 change staged' : `${totalStaged} changes staged`}
+              รอบันทึก {totalStaged} การเปลี่ยนแปลง
             </span>
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground">
               {stagedAssign.size > 0 && (
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-700 dark:text-emerald-300 font-semibold">
-                  +{stagedAssign.size} to assign
+                  +{stagedAssign.size} มอบหมาย
                 </span>
               )}
               {stagedUnassign.size > 0 && (
                 <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-rose-700 dark:text-rose-300 font-semibold">
-                  -{stagedUnassign.size} to remove
+                  -{stagedUnassign.size} นำออก
                 </span>
               )}
             </div>
@@ -565,8 +565,8 @@ export function ShiftPlanningGrid({
                 onChange={(e) => setNotify(e.target.checked)}
                 className="size-4 rounded accent-primary"
               />
-              <span className="hidden sm:inline">Email pharmacists</span>
-              <span className="sm:hidden">Notify</span>
+              <span className="hidden sm:inline">ส่งอีเมลแจ้งเภสัชกร</span>
+              <span className="sm:hidden">แจ้งอีเมล</span>
             </label>
 
             <Button
@@ -577,7 +577,7 @@ export function ShiftPlanningGrid({
               onClick={handleDiscard}
             >
               <Undo2 className="size-4 mr-1" />
-              Discard
+              ยกเลิกการแก้ไข
             </Button>
 
             <Button
@@ -591,7 +591,7 @@ export function ShiftPlanningGrid({
               ) : (
                 <Save className="size-4 mr-1" />
               )}
-              Save Changes
+              บันทึกการเปลี่ยนแปลง
             </Button>
           </div>
         </div>
@@ -600,20 +600,20 @@ export function ShiftPlanningGrid({
       <ResponsiveDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
-        title="Preview emails"
-        description="Review what will be sent, then save. Nothing is sent until you confirm."
+        title="ตัวอย่างอีเมล"
+        description="ตรวจสอบเนื้อหาที่จะส่ง แล้วจึงบันทึก ระบบจะไม่ส่งอะไรจนกว่าคุณจะยืนยัน"
       >
         <div className="flex flex-col gap-4">
           {emailPreview.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No assignment emails will be sent. Only removals are staged
-              {stagedUnassign.size > 0 ? '; any pending swaps they cancel notify the people involved' : ''}.
+              จะไม่มีการส่งอีเมลการมอบหมาย เนื่องจากมีเพียงการนำออก
+              {stagedUnassign.size > 0 ? ' หากมีคำขอแลกเวรที่ถูกยกเลิก ระบบจะแจ้งผู้เกี่ยวข้อง' : ''}
             </p>
           ) : (
             <ul className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto">
               {emailPreview.map(({ person, shifts: list }) => (
                 <li key={person.id} className="rounded-xl border p-3 text-sm">
-                  <p className="text-xs text-muted-foreground">To: {person.fullName}</p>
+                  <p className="text-xs text-muted-foreground">ถึง: {person.fullName}</p>
                   <p className="mt-1 font-medium">คุณมีเวรร้านยา {list.length} ครั้ง</p>
                   <p className="mt-2 text-muted-foreground">เรียน {person.fullName},</p>
                   <p className="text-muted-foreground">คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ดังนี้:</p>
@@ -626,7 +626,7 @@ export function ShiftPlanningGrid({
                       )
                       .map((s, i) => (
                         <li key={s.id}>
-                          Shift {i + 1}: {s.tag.name} · {formatShiftDate(s.startTime)},{' '}
+                          เวรที่ {i + 1}: {s.tag.name} · {formatShiftDate(s.startTime)},{' '}
                           {formatShiftTime(s.startTime, s.endTime)}
                         </li>
                       ))}
@@ -637,10 +637,10 @@ export function ShiftPlanningGrid({
           )}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={() => setPreviewOpen(false)}>
-              Back
+              ย้อนกลับ
             </Button>
             <Button disabled={batchMutation.isPending} onClick={applyBatch}>
-              {batchMutation.isPending ? 'Saving…' : 'Save & send'}
+              {batchMutation.isPending ? 'กำลังบันทึก…' : 'บันทึกและส่ง'}
             </Button>
           </div>
         </div>

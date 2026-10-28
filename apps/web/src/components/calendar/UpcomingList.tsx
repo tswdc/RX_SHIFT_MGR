@@ -23,8 +23,8 @@ export function UpcomingList({ shifts, meId, onSelectShift }: UpcomingListProps)
 
   if (groups.size === 0) {
     return (
-      <EmptyState icon={<CalendarX />} title="No upcoming shifts">
-        Nothing is scheduled in the next 12 months.
+      <EmptyState icon={<CalendarX />} title="ไม่มีเวรที่กำลังจะมาถึง">
+        ไม่มีเวรที่กำหนดไว้ใน 12 เดือนข้างหน้า
       </EmptyState>
     );
   }

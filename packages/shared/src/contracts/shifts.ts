@@ -21,11 +21,11 @@ export const shiftTagSchema = z.object({
 });
 export const createShiftTagSchema = shiftTagSchema.refine(
   (tag) => tag.defaultStartTime !== tag.defaultEndTime,
-  { message: 'Start and end time must differ', path: ['defaultEndTime'] },
+  { message: 'เวลาเริ่มและเวลาสิ้นสุดต้องไม่เท่ากัน', path: ['defaultEndTime'] },
 );
 export const updateShiftTagSchema = shiftTagSchema
   .partial()
-  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+  .refine((value) => Object.keys(value).length > 0, 'ระบุข้อมูลที่ต้องการอัปเดตอย่างน้อยหนึ่งช่อง');
 
 export interface ShiftTagDto {
   id: string;
@@ -64,7 +64,7 @@ export const createRecurringShiftsSchema = z
     endDate: localDateSchema,
     daysOfWeek: z
       .array(z.number().int().min(0).max(6))
-      .min(1, 'Pick at least one weekday')
+      .min(1, 'เลือกวันในสัปดาห์อย่างน้อยหนึ่งวัน')
       .default([...WEEKDAYS]),
     startTime: timeOfDaySchema.optional(),
     endTime: timeOfDaySchema.optional(),
@@ -72,11 +72,11 @@ export const createRecurringShiftsSchema = z
     notes: z.string().trim().max(2000).optional(),
   })
   .refine((v) => v.startDate <= v.endDate, {
-    message: 'startDate must not be after endDate',
+    message: 'วันที่เริ่มต้นต้องไม่อยู่หลังวันที่สิ้นสุด',
     path: ['endDate'],
   })
   .refine((v) => (Date.parse(v.endDate) - Date.parse(v.startDate)) / 86_400_000 < 366, {
-    message: 'A recurring series is limited to one year',
+    message: 'เวรซ้ำจำกัดไม่เกินหนึ่งปี',
     path: ['endDate'],
   });
 
@@ -90,7 +90,7 @@ export const updateShiftSchema = z
     notes: z.string().trim().max(2000).nullable(),
   })
   .partial()
-  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+  .refine((value) => Object.keys(value).length > 0, 'ระบุข้อมูลที่ต้องการอัปเดตอย่างน้อยหนึ่งช่อง');
 
 /** Edit every shift of a recurring series that starts on or after `fromDate` (default: today). */
 export const updateSeriesSchema = z
@@ -105,10 +105,10 @@ export const updateSeriesSchema = z
   .refine(
     ({ fromDate: _fromDate, ...changes }) =>
       Object.values(changes).some((value) => value !== undefined),
-    'Provide at least one field to update',
+    'ระบุข้อมูลที่ต้องการอัปเดตอย่างน้อยหนึ่งช่อง',
   )
   .refine((v) => (v.startTime === undefined) === (v.endTime === undefined), {
-    message: 'Change startTime and endTime together',
+    message: 'ต้องแก้ไขเวลาเริ่มและเวลาสิ้นสุดพร้อมกัน',
     path: ['endTime'],
   });
 

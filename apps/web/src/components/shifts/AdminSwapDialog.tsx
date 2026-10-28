@@ -29,7 +29,7 @@ export function AdminSwapDialog({
     <ResponsiveDialog
       open={source !== null}
       onOpenChange={(open) => !open && onClose()}
-      title="Swap shift for a pharmacist"
+      title="แลกเวรให้เภสัชกร"
       description={
         source
           ? `${source.fullName}, ${source.shift.tag.name}, ${formatShiftFull(source.shift.startTime, source.shift.endTime)}`
@@ -53,7 +53,7 @@ function AdminSwapPicker({ source, onDone }: { source: AdminSwapSource; onDone: 
       }),
     {
       invalidate: SCHEDULE_KEYS,
-      success: 'Shifts swapped; both pharmacists were emailed',
+      success: 'แลกเวรแล้ว และส่งอีเมลแจ้งเภสัชกรทั้งสองคนแล้ว',
       onSuccess: onDone,
     },
   );
@@ -67,24 +67,24 @@ function AdminSwapPicker({ source, onDone }: { source: AdminSwapSource; onDone: 
       <div className="flex flex-col gap-4">
         <div className="rounded-xl border p-3 text-sm">
           <p>
-            <strong>{source.fullName}</strong> gives <strong>{source.shift.tag.name}</strong> on{' '}
-            {formatShiftFull(source.shift.startTime, source.shift.endTime)} to{' '}
-            <strong>{chosen.fullName}</strong>,
+            <strong>{source.fullName}</strong> ให้เวร <strong>{source.shift.tag.name}</strong> วันที่{' '}
+            {formatShiftFull(source.shift.startTime, source.shift.endTime)} แก่{' '}
+            <strong>{chosen.fullName}</strong>
           </p>
           <p className="mt-2">
-            and takes their <strong>{chosen.tagName}</strong> on{' '}
-            {formatShiftFull(chosen.startTime, chosen.endTime)}.
+            และรับเวร <strong>{chosen.tagName}</strong> ของเขาวันที่{' '}
+            {formatShiftFull(chosen.startTime, chosen.endTime)}
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          The swap happens immediately. Both shifts are then locked and can’t be swapped again.
+          การแลกเวรมีผลทันที หลังจากนั้นทั้งสองเวรจะถูกล็อกและแลกซ้ำอีกไม่ได้
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => setChosen(null)}>
-            Back
+            ย้อนกลับ
           </Button>
           <Button disabled={swap.isPending} onClick={() => swap.mutate(chosen)}>
-            {swap.isPending ? 'Swapping…' : 'Swap now'}
+            {swap.isPending ? 'กำลังแลกเวร…' : 'แลกเวรทันที'}
           </Button>
         </div>
       </div>
@@ -93,8 +93,8 @@ function AdminSwapPicker({ source, onDone }: { source: AdminSwapSource; onDone: 
 
   if (options.data.options.length === 0) {
     return (
-      <EmptyState icon={<ArrowLeftRight />} title="No shifts available to swap">
-        Shifts that are locked, already pending, within 24 hours or overlapping aren’t listed.
+      <EmptyState icon={<ArrowLeftRight />} title="ไม่มีเวรที่แลกได้">
+        เวรที่ถูกล็อก อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง หรือเวลาซ้อนทับกัน จะไม่แสดงในรายการ
       </EmptyState>
     );
   }

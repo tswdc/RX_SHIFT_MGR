@@ -29,9 +29,9 @@ export function ExportPdfDialog({ open, onOpenChange }: ExportPdfDialogProps) {
   const months = monthsBetween(fromYear, fromMonth, toYear, toMonth);
   const invalid =
     months.length === 0
-      ? 'The end month must not be before the start month.'
+      ? 'เดือนสิ้นสุดต้องไม่ก่อนเดือนเริ่มต้น'
       : months.length > MAX_EXPORT_MONTHS
-        ? `Choose at most ${MAX_EXPORT_MONTHS} months.`
+        ? `เลือกได้ไม่เกิน ${MAX_EXPORT_MONTHS} เดือน`
         : null;
 
   const run = async () => {
@@ -76,24 +76,24 @@ export function ExportPdfDialog({ open, onOpenChange }: ExportPdfDialogProps) {
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Export calendar to PDF"
-      description="One landscape page per month. In the print dialog choose “Save as PDF”."
+      title="ส่งออกปฏิทินเป็น PDF"
+      description="หนึ่งเดือนต่อหนึ่งหน้า (แนวนอน) ในหน้าต่างพิมพ์ให้เลือก “บันทึกเป็น PDF”"
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            ยกเลิก
           </Button>
           <Button onClick={run} disabled={busy || !!invalid}>
-            {busy ? 'Preparing…' : 'Export'}
+            {busy ? 'กำลังเตรียม…' : 'ส่งออก'}
           </Button>
         </>
       }
     >
       <div className="grid gap-4">
-        <Field label="From" htmlFor="export-from-month">
+        <Field label="ตั้งแต่" htmlFor="export-from-month">
           {picker('export-from', fromMonth, fromYear, setFromMonth, setFromYear)}
         </Field>
-        <Field label="To" htmlFor="export-to-month">
+        <Field label="ถึง" htmlFor="export-to-month">
           {picker('export-to', toMonth, toYear, setToMonth, setToYear)}
         </Field>
         {(invalid ?? error) && <p className="text-sm text-destructive">{invalid ?? error}</p>}

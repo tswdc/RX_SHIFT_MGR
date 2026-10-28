@@ -17,9 +17,9 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/schedule', label: 'Schedule', icon: CalendarDays },
-  { to: '/my-shifts', label: 'My Shifts', icon: ClipboardList, shiftsOnly: true },
-  { to: '/swaps', label: 'Swaps', icon: ArrowLeftRight, shiftsOnly: true },
-  { to: '/summary', label: 'Summary', icon: ChartColumn },
-  { to: '/admin', label: 'Admin', icon: ShieldCheck, adminOnly: true },
+  { to: '/schedule', label: 'ตารางเวร', icon: CalendarDays },
+  { to: '/my-shifts', label: 'เวรของฉัน', icon: ClipboardList, shiftsOnly: true },
+  { to: '/swaps', label: 'แลกเวร', icon: ArrowLeftRight, shiftsOnly: true },
+  { to: '/summary', label: 'สรุป', icon: ChartColumn },
+  { to: '/admin', label: 'ผู้ดูแล', icon: ShieldCheck, adminOnly: true },
 ];

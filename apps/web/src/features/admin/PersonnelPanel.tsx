@@ -17,7 +17,7 @@ import { ApiError, api, apiDownload, apiRequest, errorMessage } from '@/lib/api'
 import { SCHEDULE_KEYS, useApiMutation } from '@/lib/mutations';
 import { useMe, usePersonnel } from '@/lib/queries';
 
-const ROLE_LABEL: Record<Role, string> = { ADMIN: 'Admin', PHARMACY: 'Pharmacist' };
+const ROLE_LABEL: Record<Role, string> = { ADMIN: 'ผู้ดูแลระบบ', PHARMACY: 'เภสัชกร' };
 const PERSONNEL_KEYS = ['personnel', 'coworkers', ...SCHEDULE_KEYS] as const;
 
 type Editing = { mode: 'create' } | { mode: 'edit'; person: PersonnelDto };
@@ -47,8 +47,8 @@ export function PersonnelPanel() {
       invalidate: [...PERSONNEL_KEYS],
       success: ({ person, effects }) =>
         person.isActive
-          ? `${person.fullName} reactivated`
-          : `${person.fullName} deactivated; ${effects?.releasedAssignmentIds.length ?? 0} future shift(s) released`,
+          ? `เปิดใช้งาน ${person.fullName} อีกครั้งแล้ว`
+          : `ปิดใช้งาน ${person.fullName} แล้ว และปล่อยเวรในอนาคต ${effects?.releasedAssignmentIds.length ?? 0} เวร`,
     },
   );
 
@@ -59,10 +59,10 @@ export function PersonnelPanel() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => setEditing({ mode: 'create' })}>
-          <UserPlus /> Add person
+          <UserPlus /> เพิ่มบุคลากร
         </Button>
         <Button variant="outline" onClick={() => setImportOpen(true)}>
-          <Upload /> Import CSV/Excel
+          <Upload /> นำเข้า CSV/Excel
         </Button>
       </div>
 
@@ -73,8 +73,8 @@ export function PersonnelPanel() {
             aria-hidden
           />
           <Input
-            aria-label="Search by name or email"
-            placeholder="Search name or email"
+            aria-label="ค้นหาด้วยชื่อหรืออีเมล"
+            placeholder="ค้นหาชื่อหรืออีเมล"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -85,22 +85,22 @@ export function PersonnelPanel() {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Select
-            aria-label="Role"
+            aria-label="บทบาท"
             value={role}
             onChange={(e) => (setRole(e.target.value), setPage(1))}
           >
-            <option value="">All roles</option>
-            <option value="PHARMACY">Pharmacists</option>
-            <option value="ADMIN">Admins</option>
+            <option value="">ทุกบทบาท</option>
+            <option value="PHARMACY">เภสัชกร</option>
+            <option value="ADMIN">ผู้ดูแลระบบ</option>
           </Select>
           <Select
-            aria-label="Status"
+            aria-label="สถานะ"
             value={isActive}
             onChange={(e) => (setIsActive(e.target.value), setPage(1))}
           >
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-            <option value="">Everyone</option>
+            <option value="true">ใช้งานอยู่</option>
+            <option value="false">ปิดใช้งาน</option>
+            <option value="">ทั้งหมด</option>
           </Select>
         </div>
       </div>
@@ -109,7 +109,7 @@ export function PersonnelPanel() {
       {!data ? (
         <Spinner />
       ) : data.items.length === 0 ? (
-        <EmptyState icon={<Users />} title="No one matches these filters" />
+        <EmptyState icon={<Users />} title="ไม่พบผู้ที่ตรงกับตัวกรอง" />
       ) : (
         <>
           {/* Phones: one card per person. */}
@@ -129,14 +129,14 @@ export function PersonnelPanel() {
                       variant="outline"
                       onClick={() => setEditing({ mode: 'edit', person: p })}
                     >
-                      <Pencil /> Edit
+                      <Pencil /> แก้ไข
                     </Button>
                     <Button
                       variant="outline"
                       disabled={p.id === me?.id || setActive.isPending}
                       onClick={() => setActive.mutate({ id: p.id, active: !p.isActive })}
                     >
-                      {p.isActive ? 'Deactivate' : 'Reactivate'}
+                      {p.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งานอีกครั้ง'}
                     </Button>
                   </div>
                 </Card>
@@ -148,10 +148,10 @@ export function PersonnelPanel() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
-                  <th className="p-3 font-medium">Name</th>
-                  <th className="p-3 font-medium">Email</th>
-                  <th className="p-3 font-medium">Role / status</th>
-                  <th className="p-3 text-right font-medium">Actions</th>
+                  <th className="p-3 font-medium">ชื่อ</th>
+                  <th className="p-3 font-medium">อีเมล</th>
+                  <th className="p-3 font-medium">บทบาท / สถานะ</th>
+                  <th className="p-3 text-right font-medium">การดำเนินการ</th>
                 </tr>
               </thead>
               <tbody>
@@ -169,7 +169,7 @@ export function PersonnelPanel() {
                           size="sm"
                           onClick={() => setEditing({ mode: 'edit', person: p })}
                         >
-                          <Pencil /> Edit
+                          <Pencil /> แก้ไข
                         </Button>
                         <Button
                           variant="ghost"
@@ -177,7 +177,7 @@ export function PersonnelPanel() {
                           disabled={p.id === me?.id || setActive.isPending}
                           onClick={() => setActive.mutate({ id: p.id, active: !p.isActive })}
                         >
-                          {p.isActive ? 'Deactivate' : 'Reactivate'}
+                          {p.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งานอีกครั้ง'}
                         </Button>
                       </div>
                     </td>
@@ -189,13 +189,13 @@ export function PersonnelPanel() {
           {pages > 1 && (
             <div className="flex items-center justify-between">
               <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                Previous
+                ก่อนหน้า
               </Button>
               <span className="text-sm text-muted-foreground">
-                Page {page} of {pages} · {data.total} people
+                หน้า {page} จาก {pages} · {data.total} คน
               </span>
               <Button variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-                Next
+                ถัดไป
               </Button>
             </div>
           )}
@@ -214,12 +214,12 @@ function PersonBadges({ person }: { person: PersonnelDto }) {
       <Badge variant={person.role === 'ADMIN' ? 'default' : 'outline'}>
         {ROLE_LABEL[person.role]}
       </Badge>
-      {person.role === 'ADMIN' && person.worksShifts && <Badge variant="outline">Pharmacist</Badge>}
+      {person.role === 'ADMIN' && person.worksShifts && <Badge variant="outline">เภสัชกร</Badge>}
       {person.role === 'PHARMACY' && !person.worksShifts && (
-        <Badge variant="warning">Unavailable for shifts</Badge>
+        <Badge variant="warning">ไม่สามารถขึ้นเวรได้</Badge>
       )}
-      {!person.isActive && <Badge variant="destructive">Inactive</Badge>}
-      {person.isActive && !person.isLinked && <Badge variant="warning">Not signed in yet</Badge>}
+      {!person.isActive && <Badge variant="destructive">ปิดใช้งาน</Badge>}
+      {person.isActive && !person.isLinked && <Badge variant="warning">ยังไม่เคยเข้าสู่ระบบ</Badge>}
     </span>
   );
 }
@@ -237,8 +237,8 @@ function PersonFormSheet({
     <ResponsiveDialog
       open={editing !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={editing?.mode === 'edit' ? 'Edit person' : 'Add person'}
-      description="They sign in with this work email (Microsoft Entra ID)."
+      title={editing?.mode === 'edit' ? 'แก้ไขข้อมูลบุคลากร' : 'เพิ่มบุคลากร'}
+      description="บุคลากรจะเข้าสู่ระบบด้วยอีเมลที่ทำงานนี้ (Microsoft Entra ID)"
     >
       {editing && (
         <PersonForm
@@ -277,7 +277,7 @@ function PersonForm({
         role,
         worksShifts,
       });
-      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Check the form');
+      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'ตรวจสอบแบบฟอร์ม');
       const { fullName: n, email: e, role: r, worksShifts: w } = parsed.data;
       return person
         ? api.patch(`/personnel/${person.id}`, { fullName: n, email: e, role: r, worksShifts: w })
@@ -285,13 +285,13 @@ function PersonForm({
     },
     {
       invalidate: [...PERSONNEL_KEYS],
-      success: person ? 'Saved' : 'Person added',
+      success: person ? 'บันทึกแล้ว' : 'เพิ่มบุคลากรแล้ว',
       onSuccess: onDone,
     },
   );
   const remove = useApiMutation(() => api.delete(`/personnel/${person?.id ?? ''}`), {
     invalidate: [...PERSONNEL_KEYS],
-    success: 'Person deleted',
+    success: 'ลบบุคลากรแล้ว',
     onSuccess: onDone,
   });
 
@@ -305,7 +305,7 @@ function PersonForm({
         save.mutate(undefined, { onError: (err) => setError(errorMessage(err)) });
       }}
     >
-      <Field label="Full name" htmlFor="p-name">
+      <Field label="ชื่อ-นามสกุล" htmlFor="p-name">
         <Input
           id="p-name"
           autoComplete="name"
@@ -313,7 +313,7 @@ function PersonForm({
           onChange={(e) => setFullName(e.target.value)}
         />
       </Field>
-      <Field label="Work email" htmlFor="p-email">
+      <Field label="อีเมลที่ทำงาน" htmlFor="p-email">
         <Input
           id="p-email"
           type="email"
@@ -323,7 +323,7 @@ function PersonForm({
           onChange={(e) => setEmail(e.target.value)}
         />
       </Field>
-      <Field label="Role" htmlFor="p-role">
+      <Field label="บทบาท" htmlFor="p-role">
         <Select
           id="p-role"
           value={role}
@@ -337,24 +337,23 @@ function PersonForm({
             );
           }}
         >
-          <option value="PHARMACY">Pharmacist</option>
-          <option value="ADMIN">Admin</option>
+          <option value="PHARMACY">เภสัชกร</option>
+          <option value="ADMIN">ผู้ดูแลระบบ</option>
         </Select>
       </Field>
       <CheckboxRow
-        label={role === 'ADMIN' ? 'Also works pharmacy shifts' : 'Available for shifts'}
+        label={role === 'ADMIN' ? 'ขึ้นเวรร้านยาด้วย' : 'สามารถขึ้นเวรได้'}
         checked={worksShifts}
         onChange={(e) => setWorksShifts(e.target.checked)}
       />
       {role === 'PHARMACY' && !worksShifts && (
         <p className="-mt-2 text-sm text-muted-foreground">
-          Untick while on leave (maternity, study, …). Their upcoming shifts and pending swaps are
-          released, and they can be made available again later.
+          เอาเครื่องหมายออกเมื่ออยู่ระหว่างลา (ลาคลอด ลาศึกษาต่อ ฯลฯ) เวรที่จะถึงและคำขอแลกเวรที่ค้างอยู่จะถูกปล่อย และสามารถเปิดให้ขึ้นเวรได้อีกในภายหลัง
         </p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={save.isPending}>
-        {save.isPending ? 'Saving…' : 'Save'}
+        {save.isPending ? 'กำลังบันทึก…' : 'บันทึก'}
       </Button>
       {person && person.id !== meId && (
         <div className="flex flex-col gap-2 border-t pt-4">
@@ -364,13 +363,12 @@ function PersonForm({
             className="text-destructive"
             onClick={() => setConfirmDelete((v) => !v)}
           >
-            Delete permanently
+            ลบถาวร
           </Button>
           {confirmDelete && (
             <>
               <p className="text-sm text-muted-foreground">
-                Only people without past shifts can be deleted. Deactivate everyone else to keep the
-                schedule history.
+                ลบได้เฉพาะผู้ที่ไม่มีประวัติเวรในอดีต สำหรับคนอื่นให้ปิดใช้งานเพื่อเก็บประวัติตารางเวรไว้
               </p>
               <Button
                 type="button"
@@ -378,7 +376,7 @@ function PersonForm({
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(undefined)}
               >
-                Delete {person.fullName}
+                ลบ {person.fullName}
               </Button>
             </>
           )}
@@ -423,11 +421,11 @@ function ImportSheet({
         r.errors.length > 0
           ? ''
           : r.dryRun
-            ? `Checked ${r.totalRows} rows: no problems`
-            : `Imported: ${r.created} added, ${r.updated} updated, ${r.unchanged} unchanged`,
+            ? `ตรวจสอบ ${r.totalRows} แถวแล้ว ไม่พบปัญหา`
+            : `นำเข้าแล้ว: เพิ่มใหม่ ${r.created}, อัปเดต ${r.updated}, ไม่เปลี่ยนแปลง ${r.unchanged}`,
       onSuccess: (r) => {
         setResult(r);
-        if (r.errors.length > 0) toast.error(`${r.errors.length} row(s) need fixing`);
+        if (r.errors.length > 0) toast.error(`มี ${r.errors.length} แถวที่ต้องแก้ไข`);
       },
     },
   );
@@ -444,16 +442,16 @@ function ImportSheet({
         if (!next) reset();
         onOpenChange(next);
       }}
-      title="Import personnel"
-      description="CSV or Excel with the columns email, fullName and role (ADMIN or PHARMACY). Optional worksShifts (yes or no): no marks a pharmacist unavailable (e.g. on leave); yes lets an admin also work shifts."
+      title="นำเข้าบุคลากร"
+      description="ไฟล์ CSV หรือ Excel ที่มีคอลัมน์ email, fullName และ role (ADMIN หรือ PHARMACY) และคอลัมน์ worksShifts (yes หรือ no) ซึ่งไม่บังคับ: no คือเภสัชกรไม่สามารถขึ้นเวรได้ (เช่น อยู่ระหว่างลา) ส่วน yes คือผู้ดูแลระบบขึ้นเวรด้วย"
       footer={
         result?.dryRun && result.errors.length === 0 ? (
           <Button disabled={upload.isPending} onClick={() => upload.mutate(false)}>
-            Import {result.rows.length} {result.rows.length === 1 ? 'row' : 'rows'}
+            นำเข้า {result.rows.length} แถว
           </Button>
         ) : (
           <Button disabled={!file || upload.isPending} onClick={() => upload.mutate(dryRunFirst)}>
-            {upload.isPending ? 'Uploading…' : dryRunFirst ? 'Check file' : 'Import'}
+            {upload.isPending ? 'กำลังอัปโหลด…' : dryRunFirst ? 'ตรวจสอบไฟล์' : 'นำเข้า'}
           </Button>
         )
       }
@@ -468,9 +466,9 @@ function ImportSheet({
             )
           }
         >
-          <Download /> Download the template
+          <Download /> ดาวน์โหลดไฟล์แม่แบบ
         </Button>
-        <Field label="File" htmlFor="import-file">
+        <Field label="ไฟล์" htmlFor="import-file">
           <Input
             id="import-file"
             type="file"
@@ -483,7 +481,7 @@ function ImportSheet({
           />
         </Field>
         <CheckboxRow
-          label="Check the file before importing (dry run)"
+          label="ตรวจสอบไฟล์ก่อนนำเข้า (ทดลองรัน)"
           checked={dryRunFirst}
           onChange={(e) => setDryRunFirst(e.target.checked)}
         />
@@ -492,19 +490,19 @@ function ImportSheet({
           <div className="flex flex-col gap-2 rounded-xl border p-3 text-sm">
             <p className="font-medium">
               {result.errors.length > 0
-                ? 'Nothing imported'
+                ? 'ไม่มีการนำเข้า'
                 : result.dryRun
-                  ? 'Dry run: nothing saved yet'
-                  : 'Import complete'}{' '}
-              · {result.totalRows} rows
+                  ? 'ทดลองรัน: ยังไม่ได้บันทึกข้อมูล'
+                  : 'นำเข้าเสร็จสิ้น'}{' '}
+              · {result.totalRows} แถว
             </p>
             <p>
-              {result.created} new, {result.updated} updated, {result.unchanged} unchanged
-              {result.errors.length > 0 && `, ${result.errors.length} with errors`}
+              ใหม่ {result.created}, อัปเดต {result.updated}, ไม่เปลี่ยนแปลง {result.unchanged}
+              {result.errors.length > 0 && `, มีข้อผิดพลาด ${result.errors.length}`}
             </p>
             {result.errors.length > 0 && (
               <div className="flex flex-col gap-1">
-                <p className="font-medium text-destructive">Errors (fix these and re-upload)</p>
+                <p className="font-medium text-destructive">ข้อผิดพลาด (แก้ไขแล้วอัปโหลดใหม่)</p>
                 <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
                   {result.errors.map((err) => (
                     <li
@@ -512,7 +510,7 @@ function ImportSheet({
                       className="rounded-lg bg-destructive/5 px-2 py-1 text-destructive"
                     >
                       <span className="font-medium">
-                        Row {err.row}
+                        แถว {err.row}
                         {err.email ? ` (${err.email})` : ''}
                       </span>
                       <ul className="list-disc pl-5">
@@ -528,7 +526,7 @@ function ImportSheet({
             {result.rows.length > 0 && (
               <div className="flex flex-col gap-1">
                 <p className="font-medium">
-                  {result.errors.length > 0 ? 'Valid rows' : 'Rows to import'} ({result.rows.length}
+                  {result.errors.length > 0 ? 'แถวที่ถูกต้อง' : 'แถวที่จะนำเข้า'} ({result.rows.length}
                   )
                 </p>
                 <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
@@ -549,16 +547,16 @@ function ImportSheet({
                           }
                         >
                           {row.action === 'create'
-                            ? 'New'
+                            ? 'ใหม่'
                             : row.action === 'update'
-                              ? 'Update'
-                              : 'No change'}
+                              ? 'อัปเดต'
+                              : 'ไม่เปลี่ยนแปลง'}
                         </Badge>
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {row.role}
-                        {row.worksShifts && row.role === 'ADMIN' ? ' · works shifts' : ''}
-                        {!row.worksShifts && row.role === 'PHARMACY' ? ' · unavailable' : ''}
+                        {row.worksShifts && row.role === 'ADMIN' ? ' · ขึ้นเวรด้วย' : ''}
+                        {!row.worksShifts && row.role === 'PHARMACY' ? ' · ขึ้นเวรไม่ได้' : ''}
                         {row.changes?.length ? ` · ${row.changes.join('; ')}` : ''}
                       </p>
                     </li>

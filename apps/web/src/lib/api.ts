@@ -60,7 +60,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(
       response.status,
       error?.code ?? 'HTTP_ERROR',
-      error?.message ?? `Request failed (${response.status})`,
+      error?.message ?? `ดำเนินการไม่สำเร็จ (${response.status})`,
       error?.details,
     );
   }
@@ -79,7 +79,7 @@ export const api = {
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;
-  return 'Something went wrong';
+  return 'เกิดข้อผิดพลาดบางอย่าง';
 }
 
 /** Download an authenticated file response (e.g. the import template) via a temporary link. */
@@ -88,7 +88,7 @@ export async function apiDownload(path: string, filename: string): Promise<void>
     headers: { Authorization: `Bearer ${await getAccessToken()}` },
   });
   if (!response.ok)
-    throw new ApiError(response.status, 'HTTP_ERROR', `Download failed (${response.status})`);
+    throw new ApiError(response.status, 'HTTP_ERROR', `ดาวน์โหลดไม่สำเร็จ (${response.status})`);
   const url = URL.createObjectURL(await response.blob());
   const link = Object.assign(document.createElement('a'), { href: url, download: filename });
   link.click();

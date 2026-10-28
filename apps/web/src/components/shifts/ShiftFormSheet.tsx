@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 /** Create a new shift (on `date`) or edit an existing one. */
 export type ShiftFormTarget = { mode: 'create'; date: string } | { mode: 'edit'; shift: ShiftDto };
 
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAY_LABELS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
 
 interface FormState {
   tagId: string;
@@ -80,11 +80,11 @@ export function ShiftFormSheet({
     <ResponsiveDialog
       open={target !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={target?.mode === 'edit' ? 'Edit shift' : 'New shift'}
+      title={target?.mode === 'edit' ? 'แก้ไขเวร' : 'เพิ่มเวรใหม่'}
       description={
         target?.mode === 'edit'
           ? `${target.shift.tag.name}, ${format(parseISO(target.shift.startTime), 'EEE d MMM')}`
-          : 'Create one shift or a recurring series'
+          : 'สร้างเวรเดียวหรือเวรซ้ำ'
       }
     >
       {target && (
@@ -180,10 +180,10 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
       invalidate: SCHEDULE_KEYS,
       success:
         target.mode === 'edit'
-          ? 'Shift updated'
+          ? 'อัปเดตเวรแล้ว'
           : kind === 'recurring'
-            ? 'Recurring shifts created'
-            : 'Shift created',
+            ? 'สร้างเวรซ้ำแล้ว'
+            : 'สร้างเวรแล้ว',
       onSuccess: onDone,
     },
   );
@@ -204,28 +204,28 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       {target.mode === 'create' && (
         <Segmented
-          label="Shift type"
+          label="ประเภทการสร้าง"
           value={kind}
           onChange={setKind}
           options={[
-            { value: 'single', label: 'One shift' },
-            { value: 'recurring', label: 'Recurring' },
+            { value: 'single', label: 'เวรเดียว' },
+            { value: 'recurring', label: 'เวรซ้ำ' },
           ]}
         />
       )}
       {target.mode === 'edit' && target.shift.recurrenceGroupId && (
         <Segmented
-          label="Apply changes to"
+          label="ใช้การเปลี่ยนแปลงกับ"
           value={scope}
           onChange={setScope}
           options={[
-            { value: 'one', label: 'This shift' },
-            { value: 'series', label: 'This and later' },
+            { value: 'one', label: 'เวรนี้' },
+            { value: 'series', label: 'เวรนี้และถัดไป' },
           ]}
         />
       )}
 
-      <Field label="Shift tag" htmlFor="shift-tag" error={errors.tagId}>
+      <Field label="ประเภทเวร" htmlFor="shift-tag" error={errors.tagId}>
         <Select id="shift-tag" value={form.tagId} onChange={(e) => applyTag(e.target.value)}>
           {tags.map((tag) => (
             <option key={tag.id} value={tag.id}>
@@ -237,7 +237,7 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
 
       <div className="grid grid-cols-2 gap-3">
         <Field
-          label={kind === 'recurring' ? 'From' : isSeriesEdit ? 'Starting from' : 'Date'}
+          label={kind === 'recurring' ? 'ตั้งแต่' : isSeriesEdit ? 'เริ่มตั้งแต่' : 'วันที่'}
           htmlFor="shift-date"
           error={errors.date ?? errors.startDate ?? errors.fromDate}
         >
@@ -249,7 +249,7 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
           />
         </Field>
         {kind === 'recurring' && target.mode === 'create' && (
-          <Field label="Until" htmlFor="shift-end-date" error={errors.endDate}>
+          <Field label="ถึง" htmlFor="shift-end-date" error={errors.endDate}>
             <Input
               id="shift-end-date"
               type="date"
@@ -262,7 +262,7 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
 
       {kind === 'recurring' && target.mode === 'create' && (
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Weekdays</legend>
+          <legend className="mb-1.5 text-sm font-medium">วันในสัปดาห์</legend>
           <div className="grid grid-cols-7 gap-1">
             {WEEKDAY_LABELS.map((label, day) => {
               const on = form.daysOfWeek.includes(day);
@@ -296,7 +296,7 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Starts" htmlFor="shift-start" error={errors.startTime}>
+        <Field label="เริ่ม" htmlFor="shift-start" error={errors.startTime}>
           <Input
             id="shift-start"
             type="time"
@@ -304,7 +304,7 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
             onChange={(e) => set('startTime', e.target.value)}
           />
         </Field>
-        <Field label="Ends" htmlFor="shift-end" error={errors.endTime}>
+        <Field label="สิ้นสุด" htmlFor="shift-end" error={errors.endTime}>
           <Input
             id="shift-end"
             type="time"
@@ -314,10 +314,10 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
         </Field>
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">
-        An end time earlier than the start means the shift ends the next day.
+        หากเวลาสิ้นสุดเร็วกว่าเวลาเริ่ม หมายถึงเวรสิ้นสุดในวันถัดไป
       </p>
 
-      <Field label="Pharmacists needed" htmlFor="shift-headcount" error={errors.requiredStaffCount}>
+      <Field label="จำนวนเภสัชกรที่ต้องการ" htmlFor="shift-headcount" error={errors.requiredStaffCount}>
         <Input
           id="shift-headcount"
           type="number"
@@ -329,7 +329,7 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
         />
       </Field>
 
-      <Field label="Notes (optional)" htmlFor="shift-notes" error={errors.notes}>
+      <Field label="หมายเหตุ (ไม่บังคับ)" htmlFor="shift-notes" error={errors.notes}>
         <Textarea
           id="shift-notes"
           value={form.notes}
@@ -340,7 +340,7 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
       {errors.form && <p className="text-sm text-destructive">{errors.form}</p>}
 
       <Button type="submit" disabled={save.isPending || !form.tagId}>
-        {save.isPending ? 'Saving…' : target.mode === 'edit' ? 'Save changes' : 'Create'}
+        {save.isPending ? 'กำลังบันทึก…' : target.mode === 'edit' ? 'บันทึกการเปลี่ยนแปลง' : 'สร้าง'}
       </Button>
     </form>
   );
@@ -349,6 +349,6 @@ function ShiftForm({ target, onDone }: { target: ShiftFormTarget; onDone: () => 
 /** Client-side validation failure, shown next to the fields instead of a toast. */
 class FormError extends Error {
   constructor(readonly issues: { path: PropertyKey[]; message: string }[]) {
-    super(issues[0]?.message ?? 'Check the highlighted fields');
+    super(issues[0]?.message ?? 'ตรวจสอบช่องที่ไฮไลต์');
   }
 }

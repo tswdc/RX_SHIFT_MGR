@@ -34,7 +34,7 @@ export function ShiftCard({
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">
             {shift.tag.name}
-            {mine && <span className="ml-2 text-xs font-medium text-primary">You</span>}
+            {mine && <span className="ml-2 text-xs font-medium text-primary">คุณ</span>}
           </span>
           <CapacityBadge
             assigned={shift.assignedCount}
@@ -59,7 +59,7 @@ export function ShiftCard({
                   {a.isSwapped && (
                     <Lock
                       className="ml-0.5 inline size-3 text-swap-locked"
-                      aria-label="swapped, locked"
+                      aria-label="แลกแล้ว ถูกล็อก"
                     />
                   )}
                 </span>
@@ -67,7 +67,7 @@ export function ShiftCard({
             </span>
           </span>
         ) : (
-          <span className="text-sm text-understaffed">No one assigned yet</span>
+          <span className="text-sm text-understaffed">ยังไม่มีผู้ได้รับมอบหมาย</span>
         )}
       </span>
     </button>

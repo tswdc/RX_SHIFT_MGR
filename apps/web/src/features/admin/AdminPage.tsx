@@ -7,15 +7,15 @@ export function AdminPage() {
   const [tab, setTab] = useState<'personnel' | 'tags'>('personnel');
   return (
     <div>
-      <PageHeader title="Admin" description="Manage the roster and shift types" />
+      <PageHeader title="ผู้ดูแลระบบ" description="จัดการรายชื่อบุคลากรและประเภทเวร" />
       <div className="mb-4">
         <Segmented
-          label="Admin section"
+          label="หมวดผู้ดูแลระบบ"
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'personnel', label: 'Personnel' },
-            { value: 'tags', label: 'Shift tags' },
+            { value: 'personnel', label: 'บุคลากร' },
+            { value: 'tags', label: 'ประเภทเวร' },
           ]}
         />
       </div>

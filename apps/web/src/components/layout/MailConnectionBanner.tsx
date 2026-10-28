@@ -15,13 +15,13 @@ const SILENT_TRIED_KEY = 'mail-connect-silent-tried';
 const interactiveTriedKey = (userId: string) => `mail-connect-interactive-tried:${userId}`;
 
 const OUTCOME_MESSAGES: Partial<Record<MailConsentOutcome, { ok: boolean; text: string }>> = {
-  connected: { ok: true, text: 'Your mailbox is connected.' },
-  denied: { ok: false, text: 'Mailbox access was not granted.' },
+  connected: { ok: true, text: 'เชื่อมต่อกล่องจดหมายของคุณแล้ว' },
+  denied: { ok: false, text: 'ไม่ได้รับอนุญาตให้เข้าถึงกล่องจดหมาย' },
   mismatch: {
     ok: false,
-    text: 'That Microsoft account is not the one you are signed in with. Try again with your own account.',
+    text: 'บัญชี Microsoft นี้ไม่ตรงกับบัญชีที่คุณใช้เข้าสู่ระบบ กรุณาลองใหม่อีกครั้งด้วยบัญชีของคุณเอง',
   },
-  error: { ok: false, text: 'Couldn’t connect your mailbox. Please try again.' },
+  error: { ok: false, text: 'ไม่สามารถเชื่อมต่อกล่องจดหมายได้ กรุณาลองใหม่อีกครั้ง' },
 };
 
 function storageGet(storage: () => Storage, key: string): string | null {
@@ -145,18 +145,18 @@ export function MailConnectionBanner() {
       <p className="min-w-0 flex-1">
         {data.systemSender
           ? reconnect
-            ? 'Your mailbox connection expired, so the app can no longer send reminders and notices from it. Reconnect to resume.'
-            : 'Connect your mailbox so the app can send shift reminders and notices from it.'
+            ? 'การเชื่อมต่อกล่องจดหมายของคุณหมดอายุ ระบบจึงส่งการแจ้งเตือนและประกาศจากกล่องจดหมายนี้ไม่ได้อีก กรุณาเชื่อมต่อใหม่เพื่อใช้งานต่อ'
+            : 'เชื่อมต่อกล่องจดหมายของคุณเพื่อให้ระบบส่งการแจ้งเตือนเวรและประกาศจากกล่องจดหมายนี้ได้'
           : reconnect
-            ? 'Your mailbox connection expired. Until you reconnect, swap emails are sent by the system on your behalf.'
-            : 'Connect your mailbox so swap requests you send come from your own email address.'}
+            ? 'การเชื่อมต่อกล่องจดหมายของคุณหมดอายุ จนกว่าจะเชื่อมต่อใหม่ อีเมลแลกเวรจะถูกส่งโดยระบบในนามของคุณ'
+            : 'เชื่อมต่อกล่องจดหมายของคุณเพื่อให้คำขอแลกเวรที่คุณส่งออกไปมาจากอีเมลของคุณเอง'}
       </p>
       <div className="flex items-center gap-1">
         <Button size="sm" onClick={() => void connect()} disabled={starting}>
-          {reconnect ? 'Reconnect mailbox' : 'Connect mailbox'}
+          {reconnect ? 'เชื่อมต่อกล่องจดหมายใหม่' : 'เชื่อมต่อกล่องจดหมาย'}
         </Button>
         {!reconnect && (
-          <Button size="icon" variant="ghost" onClick={dismiss} aria-label="Dismiss">
+          <Button size="icon" variant="ghost" onClick={dismiss} aria-label="ปิด">
             <X />
           </Button>
         )}
