@@ -8,6 +8,13 @@ import { config } from './config';
 
 export const loginScopes = ['openid', 'profile', 'email', config.apiScope];
 
+/**
+ * Graph permission the API uses (on-behalf-of) to read the user's profile. The
+ * API can't show a consent prompt itself, so ask for it here: the user consents
+ * to it together with the API scope at sign-in.
+ */
+export const consentScopes = ['User.Read'];
+
 export const msalInstance = new PublicClientApplication({
   auth: {
     clientId: config.clientId,
