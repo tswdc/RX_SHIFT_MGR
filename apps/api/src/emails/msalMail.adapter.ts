@@ -7,12 +7,12 @@ import {
 import { azureAdAuthority, env, mailConsentRedirectUri } from '../config/env';
 
 /** Delegated Graph scopes a pharmacist grants so the app can send mail as them. */
-export const DELEGATED_MAIL_SCOPES = [
+const DELEGATED_MAIL_SCOPES = [
   'https://graph.microsoft.com/Mail.Send',
   'https://graph.microsoft.com/User.Read',
 ];
 /** As recorded in UserOAuthToken.scope when Entra ID does not echo the grant. */
-export const DELEGATED_MAIL_SCOPE_STRING = 'offline_access Mail.Send User.Read';
+const DELEGATED_MAIL_SCOPE_STRING = 'offline_access Mail.Send User.Read';
 
 export interface DelegatedGrant {
   accessToken: string;
@@ -137,7 +137,7 @@ async function extractGrant(
   };
 }
 
-export function createMsalMailAdapter(): MailAuthAdapter {
+function createMsalMailAdapter(): MailAuthAdapter {
   const crypto = new CryptoProvider();
   return {
     async createPkcePair() {

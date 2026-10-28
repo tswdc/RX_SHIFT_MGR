@@ -16,7 +16,7 @@ type CreateData = z.output<typeof createPersonnelSchema>;
 type UpdateData = z.output<typeof updatePersonnelSchema>;
 type ListQuery = z.output<typeof listPersonnelQuerySchema>;
 
-export function toPersonnelDto(user: User): PersonnelDto {
+function toPersonnelDto(user: User): PersonnelDto {
   return {
     id: user.id,
     email: user.email,

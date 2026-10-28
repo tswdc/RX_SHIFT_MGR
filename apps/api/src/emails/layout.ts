@@ -1,6 +1,6 @@
 import { env } from '../config/env';
 
-export function escapeHtml(value: string): string {
+function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -9,7 +9,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export interface EmailButton {
+interface EmailButton {
   label: string;
   url: string;
   variant?: 'primary' | 'secondary' | 'danger';
@@ -34,7 +34,7 @@ const BUTTON_COLORS: Record<NonNullable<EmailButton['variant']>, { bg: string; f
 };
 
 /** Where applyNotice() inserts a system notice; invisible when unused. */
-export const NOTICE_MARKER = '<!--rx:notice-->';
+const NOTICE_MARKER = '<!--rx:notice-->';
 
 /**
  * Single-column, table-based layout that renders in Outlook, Gmail and mobile

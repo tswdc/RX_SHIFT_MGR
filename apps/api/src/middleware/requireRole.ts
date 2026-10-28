@@ -3,7 +3,7 @@ import type { Role } from '@rx/shared';
 import { forbidden, unauthorized } from '../lib/errors';
 
 /** Allow the request only when the authenticated user has one of the given roles. */
-export function requireRole(...roles: Role[]): RequestHandler {
+function requireRole(...roles: Role[]): RequestHandler {
   return (req, _res, next) => {
     if (!req.user) throw unauthorized();
     if (!roles.includes(req.user.role)) throw forbidden();

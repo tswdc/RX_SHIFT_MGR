@@ -33,7 +33,7 @@ export async function pendingSwapAssignmentIds(
   return new Set(pending.flatMap((p) => [p.requesterAssignmentId, p.targetAssignmentId]));
 }
 
-export function toShiftDto(shift: ShiftWithRelations, pending: Set<string>): ShiftDto {
+function toShiftDto(shift: ShiftWithRelations, pending: Set<string>): ShiftDto {
   const assignments: ShiftAssignmentDto[] = shift.assignments.map((a) => ({
     id: a.id,
     userId: a.userId,

@@ -95,7 +95,7 @@ function side(
   };
 }
 
-export function toSwapDto(request: LoadedSwap): SwapRequestDto {
+function toSwapDto(request: LoadedSwap): SwapRequestDto {
   return {
     id: request.id,
     status: request.status,
@@ -108,7 +108,7 @@ export function toSwapDto(request: LoadedSwap): SwapRequestDto {
   };
 }
 
-export function statusMessage(status: SwapStatus): string | null {
+function statusMessage(status: SwapStatus): string | null {
   switch (status) {
     case 'PENDING':
       return null;
@@ -128,11 +128,11 @@ export function statusMessage(status: SwapStatus): string | null {
 // ---------------------------------------------------------------------------
 
 /** The last moment a swap of these two shifts may be created or accepted. */
-export const swapDeadline = (a: { startTime: Date }, b: { startTime: Date }): Date =>
+const swapDeadline = (a: { startTime: Date }, b: { startTime: Date }): Date =>
   new Date(Math.min(a.startTime.getTime(), b.startTime.getTime()) - SWAP_MIN_LEAD_TIME_MS);
 
 /** Why an assignment cannot be offered for a swap right now, or null if it can. */
-export function swapBlockedReason(
+function swapBlockedReason(
   assignment: { isSwapped: boolean; shift: { startTime: Date } },
   hasPendingSwap: boolean,
   now: Date,

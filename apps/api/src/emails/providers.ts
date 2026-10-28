@@ -63,7 +63,7 @@ export type GraphPost = (
  * RetryHandler is left out so retries, backoff and Retry-After handling stay in
  * one place (withRetry) and every attempt is counted in the audit log.
  */
-export const graphClientPost: GraphPost = async (path, accessToken, body) => {
+const graphClientPost: GraphPost = async (path, accessToken, body) => {
   const client = Client.initWithMiddleware({
     defaultVersion: 'v1.0',
     middleware: [
