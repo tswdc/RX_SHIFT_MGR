@@ -84,8 +84,8 @@ async function assertEmailAvailable(tx: Tx, email: string, exceptId?: string): P
 export async function createPersonnel(data: CreateData): Promise<PersonnelDto> {
   return prisma.$transaction(async (tx) => {
     await assertEmailAvailable(tx, data.email);
-    // Pharmacy staff always work shifts; an admin only when asked.
-    const worksShifts = data.role === 'PHARMACY' ? true : (data.worksShifts ?? false);
+    // Pharmacists work shifts unless marked unavailable (leave); an admin only when asked.
+    const worksShifts = data.worksShifts ?? data.role === 'PHARMACY';
     const user = await tx.user.create({ data: { ...data, worksShifts } });
     return toPersonnelDto(user);
   });
@@ -167,7 +167,9 @@ export async function updatePersonnel(
     }
 
     const role = changes.role ?? current.role;
-    const worksShifts = role === 'PHARMACY' ? true : (changes.worksShifts ?? current.worksShifts);
+    // An admin becoming a pharmacist starts out available unless told otherwise.
+    const becomingPharmacist = role === 'PHARMACY' && current.role !== 'PHARMACY';
+    const worksShifts = changes.worksShifts ?? (becomingPharmacist ? true : current.worksShifts);
 
     const deactivating = current.isActive && changes.isActive === false;
     const leavingShifts = current.worksShifts && !worksShifts;

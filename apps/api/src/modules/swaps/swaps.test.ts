@@ -26,7 +26,7 @@ beforeEach(async () => {
   alice = await createUser('PHARMACY', { fullName: 'Alice' });
   bob = await createUser('PHARMACY', { fullName: 'Bob' });
   carol = await createUser('PHARMACY', { fullName: 'Carol' });
-  tagId = (await createTag('Morning Shift')).id;
+  tagId = (await createTag('ช่วงเช้า')).id;
 });
 
 /** Alice on a shift in `aliceIn` hours, Bob on another in `bobIn` hours. */

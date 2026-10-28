@@ -109,16 +109,23 @@ export async function importPersonnel(
       const byEmail = new Map(existing.map((user) => [user.email, user]));
 
       const toCreate = rows.filter((row) => !byEmail.has(row.email));
-      // Pharmacy staff always work shifts; for admins a blank cell leaves the current value (new: no).
-      const worksShiftsFor = (row: PersonnelImportRow, current?: boolean) =>
-        row.role === 'PHARMACY' ? true : (row.worksShifts ?? current ?? false);
+      // A blank cell leaves the current value. New pharmacists default to available (an explicit
+      // "no" marks them unavailable, e.g. on leave); new admins default to not working shifts.
+      const worksShiftsFor = (
+        row: PersonnelImportRow,
+        current?: { role: string; worksShifts: boolean },
+      ) => {
+        if (row.worksShifts !== undefined) return row.worksShifts;
+        if (row.role === 'PHARMACY' && current?.role !== 'PHARMACY') return true;
+        return current?.worksShifts ?? false;
+      };
       const toUpdate = rows.filter((row) => {
         const user = byEmail.get(row.email);
         return (
           user &&
           (user.fullName !== row.fullName ||
             user.role !== row.role ||
-            user.worksShifts !== worksShiftsFor(row, user.worksShifts))
+            user.worksShifts !== worksShiftsFor(row, user))
         );
       });
 
@@ -143,7 +150,7 @@ export async function importPersonnel(
           email: row.email,
           fullName: row.fullName,
           role: row.role,
-          worksShifts: worksShiftsFor(row, user?.worksShifts),
+          worksShifts: worksShiftsFor(row, user),
         };
         if (!user) return { ...base, action: 'create' };
         const changes: string[] = [];
@@ -195,7 +202,7 @@ export async function importPersonnel(
       }
       for (const row of toUpdate) {
         const user = byEmail.get(row.email);
-        const worksShifts = worksShiftsFor(row, user?.worksShifts);
+        const worksShifts = worksShiftsFor(row, user);
         await tx.user.update({
           where: { email: row.email },
           data: { fullName: row.fullName, role: row.role, worksShifts },

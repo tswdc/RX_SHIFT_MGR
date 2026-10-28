@@ -24,16 +24,16 @@ beforeEach(async () => {
   admin = await createUser('ADMIN');
   alice = await createUser('PHARMACY', { fullName: 'Alice' });
   bob = await createUser('PHARMACY', { fullName: 'Bob' });
-  morning = await createTag('Morning Shift', '08:00', '16:00', 2);
-  evening = await createTag('Evening Shift', '16:00', '00:00', 1);
+  morning = await createTag('ช่วงเช้า', '08:00', '16:00', 2);
+  evening = await createTag('ช่วงเย็น', '16:00', '00:00', 1);
 });
 
 describe('shift tags', () => {
   it('lists for everyone, edits for admins only', async () => {
     const list = await api().get('/api/shift-tags').set('Authorization', alice.auth);
     expect(list.body.map((t: { name: string }) => t.name)).toEqual([
-      'Morning Shift',
-      'Evening Shift',
+      'ช่วงเช้า',
+      'ช่วงเย็น',
     ]);
     const denied = await api().post('/api/shift-tags').set('Authorization', alice.auth).send({});
     expect(denied.status).toBe(403);

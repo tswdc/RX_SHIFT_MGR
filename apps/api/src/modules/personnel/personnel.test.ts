@@ -174,7 +174,7 @@ describe('deletion', () => {
 });
 
 describe('admins who also work shifts', () => {
-  it('defaults new admins to non-pharmacist and always treats pharmacy staff as working', async () => {
+  it('defaults new admins to non-pharmacist and pharmacy staff to working, unless marked unavailable', async () => {
     const post = (body: Record<string, unknown>) =>
       api().post('/api/personnel').set('Authorization', admin.auth).send(body);
     const plain = await post({ email: 'a1@pharmacy.test', fullName: 'A One', role: 'ADMIN' });
@@ -186,19 +186,36 @@ describe('admins who also work shifts', () => {
       worksShifts: true,
     });
     expect(both.body.worksShifts).toBe(true);
-    const pharmacist = await post({
-      email: 'p1@pharmacy.test',
-      fullName: 'P One',
+    const pharmacist = await post({ email: 'p1@pharmacy.test', fullName: 'P One' });
+    expect(pharmacist.body.worksShifts).toBe(true);
+    const onLeave = await post({
+      email: 'p2@pharmacy.test',
+      fullName: 'P Two',
       role: 'PHARMACY',
       worksShifts: false,
     });
-    expect(pharmacist.body.worksShifts).toBe(true);
+    expect(onLeave.body.worksShifts).toBe(false);
+  });
+
+  it('releases future seats when a pharmacist is marked unavailable, and can be restored', async () => {
+    const pharmacist = await createUser('PHARMACY');
+    const future = await createShiftFor(pharmacist.id, 72);
+    const patch = (worksShifts: boolean) =>
+      api()
+        .patch(`/api/personnel/${pharmacist.id}`)
+        .set('Authorization', admin.auth)
+        .send({ worksShifts });
+    const off = await patch(false);
+    expect(off.body.person).toMatchObject({ role: 'PHARMACY', worksShifts: false });
+    expect(await prisma.shiftAssignment.findUnique({ where: { id: future } })).toBeNull();
+    const back = await patch(true);
+    expect(back.body.person.worksShifts).toBe(true);
   });
 
   it('cannot assign an admin who does not work shifts, but can assign one who does', async () => {
     const off = await createUser('ADMIN');
     const on = await createUser('ADMIN', { worksShifts: true });
-    const shift = await createShift((await createTag('Morning Shift')).id, 72);
+    const shift = await createShift((await createTag('ช่วงเช้า')).id, 72);
     const assignTo = (userId: string) =>
       api()
         .post(`/api/shifts/${shift.id}/assignments`)

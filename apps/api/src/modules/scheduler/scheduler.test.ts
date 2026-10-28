@@ -29,8 +29,8 @@ beforeEach(async () => {
 async function createWeek() {
   const from = addLocalDays(todayLocal(), 2);
   const to = addLocalDays(from, 5);
-  const morning = await createTag('Morning Shift', '08:00', '16:00', 2);
-  const evening = await createTag('Evening Shift', '16:00', '00:00', 2);
+  const morning = await createTag('ช่วงเช้า', '08:00', '16:00', 2);
+  const evening = await createTag('ช่วงเย็น', '16:00', '00:00', 2);
   for (const tag of [morning, evening]) {
     await api()
       .post('/api/shifts/recurring')
@@ -52,7 +52,7 @@ describe('auto-assign', () => {
     expect(res.body.assignments).toHaveLength(24);
     expect(res.body.unfilled).toEqual([]);
     for (const tally of res.body.tallies) {
-      expect(tally).toMatchObject({ byTag: { 'Morning Shift': 3, 'Evening Shift': 3 }, total: 6 });
+      expect(tally).toMatchObject({ byTag: { 'ช่วงเช้า': 3, 'ช่วงเย็น': 3 }, total: 6 });
     }
     expect(await prisma.shiftAssignment.count()).toBe(24);
     expect(testOutbox.map((m) => m.to).sort()).toEqual(pharmacists.map((p) => p.email).sort());
@@ -70,7 +70,7 @@ describe('auto-assign', () => {
     });
     expect(summary.body.perPharmacist).toHaveLength(4);
     expect(summary.body.perPharmacist[0]).toMatchObject({
-      byTag: { 'Morning Shift': 3, 'Evening Shift': 3 },
+      byTag: { 'ช่วงเช้า': 3, 'ช่วงเย็น': 3 },
       total: 6,
     });
   });
@@ -89,7 +89,7 @@ describe('auto-assign', () => {
   });
 
   it('counts existing assignments toward fairness and reports seats it cannot fill', async () => {
-    const tag = await createTag('Morning Shift', '08:00', '16:00', 6);
+    const tag = await createTag('ช่วงเช้า', '08:00', '16:00', 6);
     const shift = await createShift(tag.id, 50, { required: 6 });
     await assign(shift.id, p(0).id);
     const from = todayLocal();
@@ -112,7 +112,7 @@ describe('auto-assign', () => {
 
 describe('analytics', () => {
   it('shows a pharmacist their own counts but not everyone else’s', async () => {
-    const tag = await createTag('Evening Shift', '16:00', '00:00', 2);
+    const tag = await createTag('ช่วงเย็น', '16:00', '00:00', 2);
     const shift = await createShift(tag.id, 30, { required: 3 });
     await assign(shift.id, p(1).id);
     const from = todayLocal();
@@ -127,15 +127,15 @@ describe('analytics', () => {
       seatsOpen: 2,
       understaffedShifts: 1,
     });
-    expect(res.body.byTag[0]).toMatchObject({ name: 'Evening Shift', shifts: 1 });
-    expect(res.body.mine).toEqual({ byTag: { 'Evening Shift': 1 }, total: 1 });
+    expect(res.body.byTag[0]).toMatchObject({ name: 'ช่วงเย็น', shifts: 1 });
+    expect(res.body.mine).toEqual({ byTag: { 'ช่วงเย็น': 1 }, total: 1 });
     expect(res.body.perPharmacist).toBeUndefined();
   });
 });
 
 describe('reminder worker', () => {
   it('reminds pharmacists whose shift starts in ~24 hours exactly once', async () => {
-    const tag = await createTag('Morning Shift');
+    const tag = await createTag('ช่วงเช้า');
     const due = await createShift(tag.id, 24);
     const later = await createShift(tag.id, 30);
     const a = await assign(due.id, p(0).id);

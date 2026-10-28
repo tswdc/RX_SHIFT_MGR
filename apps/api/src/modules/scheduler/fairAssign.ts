@@ -6,7 +6,7 @@ import { overlaps } from '../../lib/time';
  * Seats are filled chronologically. For each open seat the eligible
  * pharmacists (not already on the shift, no overlapping assignment, respecting
  * the minimum rest gap) are ranked by:
- *   1. fewest shifts with this shift's tag in the period (Morning/Evening fairness),
+ *   1. fewest shifts with this shift's tag in the period (ช่วงเช้า/ช่วงเย็น fairness),
  *   2. fewest shifts in total in the period (workload fairness),
  *   3. round-robin rotation (seeded per period), so ties do not always go to
  *      the same person.

@@ -9,14 +9,14 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
 
 const shiftTags = [
   {
-    name: 'Morning Shift',
+    name: 'ช่วงเช้า',
     colorCode: '#F59E0B',
     defaultStartTime: '08:00',
     defaultEndTime: '16:00',
     defaultRequiredStaff: 2,
   },
   {
-    name: 'Evening Shift',
+    name: 'ช่วงเย็น',
     colorCode: '#6366F1',
     defaultStartTime: '16:00',
     defaultEndTime: '00:00',

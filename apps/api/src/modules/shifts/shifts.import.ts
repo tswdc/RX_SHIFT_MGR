@@ -13,7 +13,7 @@ import { batchAssignments } from './shifts.service';
 
 const MAX_IMPORT_ROWS = 2000;
 export const ASSIGNMENT_TEMPLATE_CSV =
-  'date,shift,email,startTime\n2026-11-02,Morning Shift,jane.doe@example.com,\n';
+  'date,shift,email,startTime\n2026-11-02,ช่วงเช้า,jane.doe@example.com,\n';
 
 const HEADER_ALIASES: Record<string, 'date' | 'shift' | 'email' | 'startTime'> = {
   date: 'date',

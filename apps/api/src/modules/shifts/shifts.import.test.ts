@@ -44,7 +44,7 @@ beforeEach(async () => {
   admin = await createUser('ADMIN');
   alice = await createUser('PHARMACY', { fullName: 'Alice' });
   bob = await createUser('PHARMACY', { fullName: 'Bob' });
-  morning = await createTag('Morning Shift', '08:00', '16:00', 2);
+  morning = await createTag('ช่วงเช้า', '08:00', '16:00', 2);
 });
 
 describe('assignment import', () => {
@@ -55,7 +55,7 @@ describe('assignment import', () => {
       [
         'Date,Shift,Email',
         `${DAY},morning shift,${alice.email}`,
-        `${DAY},Morning Shift,${bob.email}`,
+        `${DAY},ช่วงเช้า,${bob.email}`,
       ].join('\n'),
       'plan.csv',
     );
@@ -69,7 +69,7 @@ describe('assignment import', () => {
     const shift = await makeShift(DAY, '08:00', '16:00');
     const sheet = XLSX.utils.aoa_to_sheet([
       ['date', 'shift', 'email'],
-      [new Date(`${DAY}T00:00:00Z`), 'Morning Shift', bob.email],
+      [new Date(`${DAY}T00:00:00Z`), 'ช่วงเช้า', bob.email],
     ]);
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, 'Sheet1');
@@ -85,7 +85,7 @@ describe('assignment import', () => {
 
   it('dry run saves nothing; notify=false sends no email', async () => {
     const shift = await makeShift(DAY, '08:00', '16:00');
-    const csv = `date,shift,email\n${DAY},Morning Shift,${alice.email}\n`;
+    const csv = `date,shift,email\n${DAY},ช่วงเช้า,${alice.email}\n`;
     const dry = await upload(csv, 'plan.csv', { dryRun: 'true' });
     expect(dry.body).toMatchObject({ dryRun: true, assigned: 1 });
     expect(await prisma.shiftAssignment.count({ where: { shiftId: shift.id } })).toBe(0);
@@ -99,12 +99,12 @@ describe('assignment import', () => {
     const res = await upload(
       [
         'date,shift,email',
-        `${DAY},Morning Shift,${alice.email}`,
-        `${DAY},Morning Shift,${bob.email}`,
+        `${DAY},ช่วงเช้า,${alice.email}`,
+        `${DAY},ช่วงเช้า,${bob.email}`,
         `${DAY},Night Shift,${bob.email}`,
-        `2030-03-09,Morning Shift,${bob.email}`,
-        `${DAY},Morning Shift,ghost@pharmacy.test`,
-        `03/04/2030,Morning Shift,${bob.email}`,
+        `2030-03-09,ช่วงเช้า,${bob.email}`,
+        `${DAY},ช่วงเช้า,ghost@pharmacy.test`,
+        `03/04/2030,ช่วงเช้า,${bob.email}`,
       ].join('\n'),
       'plan.csv',
     );
@@ -118,13 +118,13 @@ describe('assignment import', () => {
     const early = await makeShift(DAY, '08:00', '12:00');
     await makeShift(DAY, '13:00', '17:00');
     const ambiguous = await upload(
-      `date,shift,email\n${DAY},Morning Shift,${alice.email}\n`,
+      `date,shift,email\n${DAY},ช่วงเช้า,${alice.email}\n`,
       'a.csv',
     );
     expect(ambiguous.status).toBe(422);
 
     const ok = await upload(
-      `date,shift,email,startTime\n${DAY},Morning Shift,${alice.email},8:00\n`,
+      `date,shift,email,startTime\n${DAY},ช่วงเช้า,${alice.email},8:00\n`,
       'a.csv',
     );
     expect(ok.status).toBe(200);
@@ -132,7 +132,7 @@ describe('assignment import', () => {
 
     const other = await makeShift(DAY, '10:00', '14:00');
     const clash = await upload(
-      `date,shift,email,startTime\n${DAY},Morning Shift,${alice.email},10:00\n`,
+      `date,shift,email,startTime\n${DAY},ช่วงเช้า,${alice.email},10:00\n`,
       'a.csv',
     );
     expect(clash.status).toBe(422);

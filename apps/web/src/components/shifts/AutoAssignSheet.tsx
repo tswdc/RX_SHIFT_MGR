@@ -68,7 +68,7 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
       open={open}
       onOpenChange={onOpenChange}
       title="Auto-assign shifts"
-      description="Fills open seats so Morning/Evening counts and total workload stay even."
+      description="Fills open seats so ช่วงเช้า/ช่วงเย็น counts and total workload stay even."
       className="md:max-w-2xl"
       footer={
         preview ? (
