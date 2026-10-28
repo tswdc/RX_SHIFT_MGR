@@ -18,7 +18,7 @@ const STATUS_BADGE: Record<
   EXPIRED: { label: 'Expired', variant: 'outline' },
 };
 
-export function SwapStatusBadge({ status }: { status: SwapStatus }) {
+function SwapStatusBadge({ status }: { status: SwapStatus }) {
   const { label, variant } = STATUS_BADGE[status];
   return <Badge variant={variant}>{label}</Badge>;
 }

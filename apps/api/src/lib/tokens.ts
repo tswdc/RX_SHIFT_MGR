@@ -7,7 +7,7 @@ export function generateActionToken(): { token: string; hash: string } {
   return { token, hash: hashToken(token) };
 }
 
-export function hashToken(token: string): string {
+function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 

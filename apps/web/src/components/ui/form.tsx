@@ -19,7 +19,7 @@ export function Select({ className, ...props }: ComponentProps<'select'>) {
   return <select className={cn(field, 'appearance-auto', className)} {...props} />;
 }
 
-export function Label({ className, ...props }: ComponentProps<typeof LabelPrimitive.Root>) {
+function Label({ className, ...props }: ComponentProps<typeof LabelPrimitive.Root>) {
   return <LabelPrimitive.Root className={cn('text-sm font-medium', className)} {...props} />;
 }
 

@@ -1,6 +1,6 @@
 import { env } from '../config/env';
 
-export function escapeHtml(value: string): string {
+function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -9,7 +9,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export interface EmailButton {
+interface EmailButton {
   label: string;
   url: string;
   variant?: 'primary' | 'secondary' | 'danger';
@@ -34,7 +34,7 @@ const BUTTON_COLORS: Record<NonNullable<EmailButton['variant']>, { bg: string; f
 };
 
 /** Where applyNotice() inserts a system notice; invisible when unused. */
-export const NOTICE_MARKER = '<!--rx:notice-->';
+const NOTICE_MARKER = '<!--rx:notice-->';
 
 /**
  * Single-column, table-based layout that renders in Outlook, Gmail and mobile
@@ -48,9 +48,9 @@ export function renderEmail(content: EmailContent): { html: string; text: string
         ${content.details
           .map(
             ([label, value]) => `<tr>
-          <td style="padding:10px 16px 0;font:600 12px/16px Arial,sans-serif;color:#64748B;text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(label)}</td>
+          <td style="padding:10px 16px 0;font:600 12px/16px TH Sarabun New, TH SarabunPSK,sans-serif;color:#64748B;text-transform:uppercase;letter-spacing:.04em;">${escapeHtml(label)}</td>
         </tr><tr>
-          <td style="padding:2px 16px 10px;font:16px/22px Arial,sans-serif;color:#0F172A;">${escapeHtml(value)}</td>
+          <td style="padding:2px 16px 10px;font:16px/22px TH Sarabun New, TH SarabunPSK,sans-serif;color:#0F172A;">${escapeHtml(value)}</td>
         </tr>`,
           )
           .join('')}
@@ -63,7 +63,7 @@ export function renderEmail(content: EmailContent): { html: string; text: string
       return `<tr><td style="padding:6px 0;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
           <td align="center" bgcolor="${colors.bg}" style="background:${colors.bg};border-radius:12px;">
-            <a href="${escapeHtml(button.url)}" style="display:block;box-sizing:border-box;min-height:48px;padding:14px 20px;mso-padding-alt:14px 20px;background:${colors.bg};color:${colors.fg};text-decoration:none;text-align:center;font:700 17px/20px Arial,sans-serif;border-radius:12px;">${escapeHtml(button.label)}</a>
+            <a href="${escapeHtml(button.url)}" style="display:block;box-sizing:border-box;min-height:48px;padding:14px 20px;mso-padding-alt:14px 20px;background:${colors.bg};color:${colors.fg};text-decoration:none;text-align:center;font:700 17px/20px TH Sarabun New, TH SarabunPSK,sans-serif;border-radius:12px;">${escapeHtml(button.label)}</a>
           </td>
         </tr></table>
       </td></tr>`;
@@ -83,15 +83,15 @@ export function renderEmail(content: EmailContent): { html: string; text: string
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;">
   <tr><td align="center" style="padding:24px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:16px;">
-      <tr><td style="padding:20px 24px 0;font:700 14px/20px Arial,sans-serif;color:#0F766E;">RX Shift Manager</td></tr>
+      <tr><td style="padding:20px 24px 0;font:700 14px/20px TH Sarabun New, TH SarabunPSK,sans-serif;color:#0F766E;">ระบบจัดการเวรปฏิบัติการร้านยา</td></tr>
       ${NOTICE_MARKER}
-      <tr><td style="padding:8px 24px 0;font:700 22px/28px Arial,sans-serif;color:#0F172A;">${escapeHtml(content.heading)}</td></tr>
+      <tr><td style="padding:8px 24px 0;font:700 22px/28px TH Sarabun New, TH SarabunPSK,sans-serif;color:#0F172A;">${escapeHtml(content.heading)}</td></tr>
       <tr><td style="padding:0 24px;">
-        ${content.paragraphs.map((p) => `<p style="margin:12px 0;font:16px/24px Arial,sans-serif;color:#334155;">${escapeHtml(p)}</p>`).join('')}
+        ${content.paragraphs.map((p) => `<p style="margin:12px 0;font:16px/24px TH Sarabun New, TH SarabunPSK,sans-serif;color:#334155;">${escapeHtml(p)}</p>`).join('')}
         ${details}
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${buttons}</table>
       </td></tr>
-      <tr><td style="padding:16px 24px 24px;font:13px/20px Arial,sans-serif;color:#64748B;">
+      <tr><td style="padding:16px 24px 24px;font:13px/20px TH Sarabun New, TH SarabunPSK,sans-serif;color:#64748B;">
         ${content.footnote ? `${escapeHtml(content.footnote)}<br>` : ''}
         <a href="${escapeHtml(env.APP_BASE_URL)}" style="color:#0F766E;">Open RX Shift Manager</a>
       </td></tr>
@@ -126,7 +126,7 @@ export function applyNotice(
   message: { html: string; text: string },
   notice: string,
 ): { html: string; text: string } {
-  const row = `<tr><td style="padding:12px 24px 0;"><div style="background:#FEF3C7;border-left:4px solid #D97706;border-radius:8px;padding:10px 14px;font:14px/20px Arial,sans-serif;color:#78350F;">${escapeHtml(notice)}</div></td></tr>`;
+  const row = `<tr><td style="padding:12px 24px 0;"><div style="background:#FEF3C7;border-left:4px solid #D97706;border-radius:8px;padding:10px 14px;font:14px/20px TH Sarabun New, TH SarabunPSK,sans-serif;color:#78350F;">${escapeHtml(notice)}</div></td></tr>`;
   return {
     html: message.html.includes(NOTICE_MARKER)
       ? message.html.replace(NOTICE_MARKER, row)

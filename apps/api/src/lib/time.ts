@@ -1,5 +1,6 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, format } from 'date-fns';
+import { th } from 'date-fns/locale/th';
 import { env } from '../config/env';
 
 const MS_PER_HOUR = 3_600_000;
@@ -74,20 +75,25 @@ export function todayLocal(timeZone = env.APP_TIMEZONE): string {
   return toLocalParts(new Date(), timeZone).date;
 }
 
-/** "Tue 10 Nov 2026, 08:00" for emails. */
-export function formatInstant(instant: Date, timeZone = env.APP_TIMEZONE): string {
-  return format(new TZDate(instant.getTime(), timeZone), 'EEE d MMM yyyy, HH:mm');
+/** date-fns `format` with Thai day/month names and the "yyyy" token as a Buddhist Era year (CE + 543). */
+function formatBE(date: Date, pattern: string): string {
+  return format(date, pattern.replace('yyyy', `'${date.getFullYear() + 543}'`), { locale: th });
 }
 
-/** "Tue 10 Nov 2026, 08:00–16:00" for emails. */
+/** "Tue 10 Nov 2569, 08:00" for emails (Buddhist Era year). */
+export function formatInstant(instant: Date, timeZone = env.APP_TIMEZONE): string {
+  return formatBE(new TZDate(instant.getTime(), timeZone), 'EEE d MMM yyyy, HH:mm');
+}
+
+/** "Tue 10 Nov 2569, 08:00–16:00" for emails (Buddhist Era year). */
 export function formatShiftWindow(start: Date, end: Date, timeZone = env.APP_TIMEZONE): string {
   const s = new TZDate(start.getTime(), timeZone);
   const e = new TZDate(end.getTime(), timeZone);
   const sameDay = format(s, 'yyyy-MM-dd') === format(e, 'yyyy-MM-dd');
   // A shift ending exactly at midnight reads as "16:00–00:00", not as a second date.
   const endsAtMidnight = format(e, 'HH:mm') === '00:00' && e.getTime() - s.getTime() <= 86_400_000;
-  const endLabel = sameDay || endsAtMidnight ? format(e, 'HH:mm') : format(e, 'EEE d MMM HH:mm');
-  return `${format(s, 'EEE d MMM yyyy, HH:mm')}–${endLabel}`;
+  const endLabel = sameDay || endsAtMidnight ? format(e, 'HH:mm') : formatBE(e, 'EEE d MMM HH:mm');
+  return `${formatBE(s, 'EEE d MMM yyyy, HH:mm')}–${endLabel}`;
 }
 
 export function overlaps(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date, gapMs = 0): boolean {

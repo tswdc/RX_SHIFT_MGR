@@ -1,19 +1,24 @@
 import { Router } from 'express';
+import multer from 'multer';
 import {
   assignUserSchema,
+  batchAssignmentsSchema,
   booleanQuerySchema,
   createRecurringShiftsSchema,
   createShiftSchema,
   deleteSeriesQuerySchema,
+  importAssignmentsQuerySchema,
   listShiftsQuerySchema,
   updateSeriesSchema,
   updateShiftSchema,
 } from '@rx/shared';
 import { z } from 'zod';
+import { badRequest } from '../../lib/errors';
 import { parseInput, uuidParamSchema } from '../../lib/validation';
 import { currentUser, requireAdmin } from '../../middleware/requireRole';
 import {
   assignUser,
+  batchAssignments,
   createRecurringShifts,
   createShift,
   deleteSeries,
@@ -24,6 +29,12 @@ import {
   updateSeries,
   updateShift,
 } from './shifts.service';
+import { ASSIGNMENT_TEMPLATE_CSV, importAssignments } from './shifts.import';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+});
 
 const groupParamSchema = z.object({ groupId: z.uuid() });
 const notifyQuerySchema = z.object({ notify: booleanQuerySchema.default(true) });
@@ -68,6 +79,22 @@ shiftsRouter.patch('/:id', requireAdmin, async (req, res) => {
 shiftsRouter.delete('/:id', requireAdmin, async (req, res) => {
   await deleteShift(parseInput(uuidParamSchema, req.params).id);
   res.status(204).end();
+});
+
+/** Batch assign / unassign pharmacists on shifts. */
+shiftsRouter.post('/batch-assignments', requireAdmin, async (req, res) => {
+  res.json(await batchAssignments(parseInput(batchAssignmentsSchema, req.body)));
+});
+
+shiftsRouter.get('/assignments/import/template', requireAdmin, (_req, res) => {
+  res.type('text/csv').attachment('assignments-import-template.csv').send(ASSIGNMENT_TEMPLATE_CSV);
+});
+
+/** multipart/form-data with a `file` field (.csv, .xlsx or .xls). `?dryRun=true` validates only. */
+shiftsRouter.post('/assignments/import', requireAdmin, upload.single('file'), async (req, res) => {
+  const { dryRun, notify } = parseInput(importAssignmentsQuerySchema, req.query);
+  if (!req.file) throw badRequest('Attach the assignments file in a form field named "file"');
+  res.json(await importAssignments(req.file.buffer, req.file.originalname, dryRun, notify));
 });
 
 /** Manually put a pharmacist on a shift. `?notify=false` skips the email. */

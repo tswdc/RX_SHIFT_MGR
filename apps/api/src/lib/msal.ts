@@ -29,6 +29,71 @@ export async function getGraphAppToken(): Promise<string> {
   return result.accessToken;
 }
 
+const PROFILE_FIELDS = [
+  'id',
+  'displayName',
+  'givenName',
+  'surname',
+  'jobTitle',
+  'department',
+  'companyName',
+  'identities',
+  'imAddresses',
+  'ageGroup',
+  'onPremisesSamAccountName',
+  'onPremisesUserPrincipalName',
+  'onPremisesDistinguishedName',
+  'onPremisesLastSyncDateTime',
+];
+
+/** The signed-in user's own directory profile (Graph `GET /me`). */
+export interface GraphProfile {
+  id: string;
+  displayName: string | null;
+  givenName: string | null;
+  surname: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  companyName: string | null;
+  identities?: unknown[];
+  imAddresses?: string[];
+  ageGroup: string | null;
+  onPremisesSamAccountName: string | null;
+  onPremisesUserPrincipalName: string | null;
+  onPremisesDistinguishedName: string | null;
+  onPremisesLastSyncDateTime: string | null;
+}
+
+/**
+ * Fetch `/me` for the user who called the API. Exchanges their API access token
+ * for a Graph token (on-behalf-of flow), which needs the delegated `User.Read`
+ * permission on the API registration and AZURE_AD_API_CLIENT_SECRET.
+ */
+export async function fetchGraphProfile(userAccessToken: string): Promise<GraphProfile> {
+  client ??= new ConfidentialClientApplication({
+    auth: {
+      clientId: env.AZURE_AD_API_CLIENT_ID,
+      authority: azureAdAuthority,
+      clientSecret: env.AZURE_AD_API_CLIENT_SECRET,
+    },
+  });
+  const exchanged = await client.acquireTokenOnBehalfOf({
+    oboAssertion: userAccessToken,
+    scopes: ['https://graph.microsoft.com/User.Read'],
+  });
+  if (!exchanged?.accessToken) throw new Error('Microsoft Graph token exchange returned no token');
+
+  const url = new URL('https://graph.microsoft.com/v1.0/me');
+  url.searchParams.set('$select', PROFILE_FIELDS.join(','));
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${exchanged.accessToken}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Microsoft Graph profile lookup failed with HTTP ${response.status}`);
+  }
+  return (await response.json()) as GraphProfile;
+}
+
 export interface DirectoryUser {
   objectId: string;
   displayName: string;

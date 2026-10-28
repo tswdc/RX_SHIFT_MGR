@@ -1,5 +1,5 @@
 import type { MyAssignmentDto } from '@rx/shared';
-import { ArrowLeftRight, CalendarCheck, Clock, Send } from 'lucide-react';
+import { ArrowLeftRight, CalendarCheck, CalendarDays, Clock, List, Send } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CapacityBadge } from '@/components/shifts/CapacityBadge';
@@ -14,6 +14,7 @@ import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { errorMessage } from '@/lib/api';
 import { formatShiftDate, formatShiftTime } from '@/lib/dates';
 import { useMe, useMyAssignments, useSwaps } from '@/lib/queries';
+import { MyShiftsCalendar } from './MyShiftsCalendar';
 import { SwapDrawer } from './SwapDrawer';
 
 export function MyShiftsPage() {
@@ -22,6 +23,7 @@ export function MyShiftsPage() {
   const swaps = useSwaps();
   const [params, setParams] = useSearchParams();
   const [mySwapsOpen, setMySwapsOpen] = useState(false);
+  const [view, setView] = useState<'list' | 'calendar'>('list');
 
   // `?swap=<assignmentId>` (from the schedule's shift sheet) opens the drawer.
   const swapId = params.get('swap');
@@ -54,13 +56,51 @@ export function MyShiftsPage() {
           New assignments will appear here and arrive by email.
         </EmptyState>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {assignments.data.map((a) => (
-            <li key={a.id}>
-              <AssignmentCard assignment={a} onSwap={() => openSwap(a)} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="mb-4 inline-flex rounded-md border p-0.5" role="group" aria-label="View">
+            <Button
+              size="sm"
+              variant={view === 'list' ? 'default' : 'ghost'}
+              onClick={() => setView('list')}
+            >
+              <List /> List
+            </Button>
+            <Button
+              size="sm"
+              variant={view === 'calendar' ? 'default' : 'ghost'}
+              onClick={() => setView('calendar')}
+            >
+              <CalendarDays /> Calendar
+            </Button>
+          </div>
+
+          {view === 'list' ? (
+            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {assignments.data.map((a) => (
+                <li key={a.id}>
+                  <AssignmentCard assignment={a} onSwap={() => openSwap(a)} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <MyShiftsCalendar
+              assignments={assignments.data}
+              renderDay={(_day, items) =>
+                items.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No shifts on this day.</p>
+                ) : (
+                  <ul className="grid gap-3 md:grid-cols-2">
+                    {items.map((a) => (
+                      <li key={a.id}>
+                        <AssignmentCard assignment={a} onSwap={() => openSwap(a)} />
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            />
+          )}
+        </>
       )}
 
       <SwapDrawer assignment={swapping} onClose={closeSwap} />
