@@ -110,6 +110,7 @@ Personnel rules:
 | PATCH/DELETE      | `/api/shifts/series/:groupId`               | ADMIN     | Edit / delete a series from `fromDate` (default today)                                                            |
 | POST              | `/api/shifts/:id/assignments`               | ADMIN     | Assign a pharmacist (`?notify=false` to skip email)                                                               |
 | DELETE            | `/api/shifts/:id/assignments/:assignmentId` | ADMIN     | Unassign                                                                                                          |
+| POST              | `/api/shifts/batch-assignments`              | ADMIN     | Atomic batch assign / unassign `{ assign, unassign, notify? }`                                                    |
 | GET               | `/api/assignments/me`                       | any       | My shifts with co-workers, `canSwap` and the reason when locked                                                   |
 | POST              | `/api/scheduler/auto-assign`                | ADMIN     | Fair auto-assign `{ from, to, dryRun?, notify?, minRestHours? }`                                                  |
 | GET               | `/api/swaps`                                | any       | My requests (`direction=sent\|received\|all`, `status`)                                                           |
@@ -304,7 +305,7 @@ RX_SHIFT_MGR/
 
 | Route            | Who      | What                                                                                                                         |
 | ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `/schedule`      | everyone | Calendar (Month/Week on desktop, Day on phones) or agenda list; filters by tag, pharmacist, mine, understaffed               |
+| `/schedule`      | everyone | Calendar (Month/Week on desktop, Day on phones), agenda list, or planning grid matrix for batch assignment; filters by tag, pharmacist, mine, understaffed |
 | `/my-shifts`     | everyone | Upcoming assignments, co-workers, Swap drawer (valid options only), "Swapped (Locked)" badge, My swaps drawer with Cancel    |
 | `/swaps`         | everyone | Received (Accept/Decline), Sent (Cancel), History                                                                            |
 | `/summary`       | everyone | Seats filled/open per tag, own counts; admins also see every pharmacist's tag balance                                        |

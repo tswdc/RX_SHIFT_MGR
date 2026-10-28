@@ -6,9 +6,12 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env';
 import { logger } from './lib/logger';
+import { fetchGraphProfile } from './lib/msal';
+import type { ProfileFetcher } from './modules/auth/directoryProfile';
 import { prisma } from './lib/prisma';
 import { authenticate } from './middleware/authenticate';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { requireTerms } from './middleware/requireTerms';
 import { authRouter } from './modules/auth/auth.routes';
 import {
   mailConsentRouter,
@@ -26,6 +29,10 @@ import { publicSwapsRouter, swapsRouter } from './modules/swaps/swaps.routes';
 export interface AppDependencies {
   /** Override Entra ID token verification (tests). */
   verifyToken?: TokenVerifier;
+  /** Override the Graph /me lookup used for the department check (tests). */
+  fetchProfile?: ProfileFetcher;
+  /** Override AZURE_AD_ALLOWED_PATTERN (tests). */
+  allowedPattern?: RegExp | undefined;
 }
 
 export function createApp(deps: AppDependencies = {}): Express {
@@ -90,8 +97,18 @@ export function createApp(deps: AppDependencies = {}): Express {
       legacyHeaders: false,
     }),
   );
-  api.use(authenticate(verifyToken, { autoProvision: env.AZURE_AD_AUTO_PROVISION }));
+  api.use(
+    authenticate(verifyToken, {
+      autoProvision: env.AZURE_AD_AUTO_PROVISION,
+      profileGate: {
+        fetchProfile: deps.fetchProfile ?? fetchGraphProfile,
+        allowedPattern: deps.allowedPattern ?? env.AZURE_AD_ALLOWED_PATTERN,
+        refreshMs: env.PROFILE_REFRESH_HOURS * 3_600_000,
+      },
+    }),
+  );
   api.use('/auth', authRouter);
+  api.use(requireTerms);
   api.use('/personnel', personnelRouter);
   api.use('/shift-tags', shiftTagsRouter);
   api.use('/shifts', shiftsRouter);

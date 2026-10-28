@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Role } from '@rx/shared';
+import { TERMS_VERSION, type Role } from '@rx/shared';
 import supertest from 'supertest';
 import { createApp } from '../app';
 import { unauthorized } from '../lib/errors';
@@ -48,6 +48,8 @@ export async function createUser(
       worksShifts: overrides.worksShifts ?? role === 'PHARMACY',
       isActive: overrides.isActive ?? true,
       azureAdObjectId: oid,
+      termsVersion: TERMS_VERSION,
+      termsAcceptedAt: new Date(),
     },
   });
   return { id: user.id, email, oid, auth: bearer(oid, email) };

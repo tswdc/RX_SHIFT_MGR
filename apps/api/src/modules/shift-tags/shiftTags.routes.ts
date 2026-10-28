@@ -6,7 +6,7 @@ import { parseInput, uuidParamSchema } from '../../lib/validation';
 import { requireAdmin } from '../../middleware/requireRole';
 import type { ShiftTag } from '../../generated/prisma/client';
 
-export const toShiftTagDto = (tag: ShiftTag): ShiftTagDto => ({
+const toShiftTagDto = (tag: ShiftTag): ShiftTagDto => ({
   id: tag.id,
   name: tag.name,
   colorCode: tag.colorCode,

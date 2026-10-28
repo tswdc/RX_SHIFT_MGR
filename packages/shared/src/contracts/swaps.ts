@@ -10,6 +10,12 @@ export const createSwapSchema = z.object({
   targetAssignmentId: z.uuid(),
 });
 
+/** An admin swaps two pharmacists' assignments directly. */
+export const adminSwapSchema = z.object({
+  assignmentAId: z.uuid(),
+  assignmentBId: z.uuid(),
+});
+
 export const swapOptionsQuerySchema = z.object({ assignmentId: z.uuid() });
 
 export const listSwapsQuerySchema = z.object({

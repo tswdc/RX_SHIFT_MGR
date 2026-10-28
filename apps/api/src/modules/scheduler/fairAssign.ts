@@ -22,11 +22,11 @@ export interface EngineShift {
   assignedUserIds: string[];
 }
 
-export interface EngineCandidate {
+interface EngineCandidate {
   id: string;
 }
 
-export interface EngineExistingAssignment {
+interface EngineExistingAssignment {
   userId: string;
   tagId: string;
   start: Date;
@@ -50,18 +50,18 @@ export interface EngineInput {
   rotationSeed?: number;
 }
 
-export interface EnginePick {
+interface EnginePick {
   shiftId: string;
   userId: string;
 }
 
-export interface EngineUnfilled {
+interface EngineUnfilled {
   shiftId: string;
   openSeats: number;
   reason: string;
 }
 
-export interface Tally {
+interface Tally {
   byTag: Map<string, number>;
   total: number;
 }

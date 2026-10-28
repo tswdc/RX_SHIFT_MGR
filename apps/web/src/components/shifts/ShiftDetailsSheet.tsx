@@ -1,5 +1,5 @@
 import type { ShiftDto } from '@rx/shared';
-import { Clock, Pencil, Trash2, UserMinus, UserPlus } from 'lucide-react';
+import { ArrowLeftRight, Clock, Pencil, Trash2, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AvatarStack } from '@/components/ui/avatar-stack';
@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { formatShiftFull, parseISO, toLocalDate } from '@/lib/dates';
 import { SCHEDULE_KEYS, useApiMutation } from '@/lib/mutations';
 import { useCoworkers, type Me } from '@/lib/queries';
+import { AdminSwapDialog, type AdminSwapSource } from './AdminSwapDialog';
 import { CapacityBadge } from './CapacityBadge';
 import { SwapLockedBadge } from './SwapLockedBadge';
 
@@ -60,6 +61,7 @@ function ShiftDetailsBody({
   const mine = shift.assignments.find((a) => a.userId === meId);
   const started = new Date(shift.startTime) <= new Date();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [swapSource, setSwapSource] = useState<AdminSwapSource | null>(null);
 
   const unassign = useApiMutation(
     (assignmentId: string) => api.delete(`/shifts/${shift.id}/assignments/${assignmentId}`),
@@ -110,6 +112,18 @@ function ShiftDetailsBody({
                     <Clock className="size-3" aria-hidden />
                     Swap pending
                   </Badge>
+                )}
+                {isAdmin && !started && !a.isSwapped && !a.hasPendingSwap && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Swap ${a.fullName}'s shift`}
+                    onClick={() =>
+                      setSwapSource({ assignmentId: a.id, fullName: a.fullName, shift })
+                    }
+                  >
+                    <ArrowLeftRight />
+                  </Button>
                 )}
                 {isAdmin && !started && (
                   <Button
@@ -177,6 +191,16 @@ function ShiftDetailsBody({
             </div>
           )}
         </section>
+      )}
+      {isAdmin && (
+        <AdminSwapDialog
+          source={swapSource}
+          onClose={() => setSwapSource(null)}
+          onDone={() => {
+            setSwapSource(null);
+            onClose();
+          }}
+        />
       )}
     </div>
   );

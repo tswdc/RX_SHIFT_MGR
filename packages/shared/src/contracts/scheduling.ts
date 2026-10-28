@@ -45,6 +45,8 @@ export interface TagSummary {
   shifts: number;
   seatsRequired: number;
   seatsFilled: number;
+  /** Assigned working hours (shift length × assigned pharmacists). */
+  hours: number;
 }
 
 export interface AnalyticsSummary {
@@ -56,15 +58,17 @@ export interface AnalyticsSummary {
     seatsFilled: number;
     seatsOpen: number;
     understaffedShifts: number;
+    hours: number;
   };
   byTag: TagSummary[];
   /** The caller's own counts per tag. */
-  mine: { byTag: Record<string, number>; total: number };
+  mine: { byTag: Record<string, number>; total: number; hours: number };
   /** ADMIN only: every active pharmacist's counts, to check even distribution. */
   perPharmacist?: {
     userId: string;
     fullName: string;
     byTag: Record<string, number>;
     total: number;
+    hours: number;
   }[];
 }

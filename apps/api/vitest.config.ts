@@ -23,6 +23,8 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
       AZURE_AD_AUTO_PROVISION: 'false',
+      // Department gate off by default; auth tests turn it on with a fake profile fetcher.
+      AZURE_AD_ALLOWED_PATTERN: '',
       APP_TIMEZONE: 'Asia/Bangkok',
       APP_BASE_URL: 'https://rx.example.test',
       CRON_ENABLED: 'false',
