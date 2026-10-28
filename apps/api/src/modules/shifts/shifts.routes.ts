@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   assignUserSchema,
+  batchAssignmentsSchema,
   booleanQuerySchema,
   createRecurringShiftsSchema,
   createShiftSchema,
@@ -14,6 +15,7 @@ import { parseInput, uuidParamSchema } from '../../lib/validation';
 import { currentUser, requireAdmin } from '../../middleware/requireRole';
 import {
   assignUser,
+  batchAssignments,
   createRecurringShifts,
   createShift,
   deleteSeries,
@@ -68,6 +70,11 @@ shiftsRouter.patch('/:id', requireAdmin, async (req, res) => {
 shiftsRouter.delete('/:id', requireAdmin, async (req, res) => {
   await deleteShift(parseInput(uuidParamSchema, req.params).id);
   res.status(204).end();
+});
+
+/** Batch assign / unassign pharmacists on shifts. */
+shiftsRouter.post('/batch-assignments', requireAdmin, async (req, res) => {
+  res.json(await batchAssignments(parseInput(batchAssignmentsSchema, req.body)));
 });
 
 /** Manually put a pharmacist on a shift. `?notify=false` skips the email. */

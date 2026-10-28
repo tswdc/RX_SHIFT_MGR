@@ -197,6 +197,74 @@ describe('manual assignment', () => {
     expect(res.status).toBe(204);
     expect(await prisma.shiftAssignment.count()).toBe(0);
   });
+
+  describe('batch assignments', () => {
+    it('executes batch assign and unassign atomically in one operation', async () => {
+      const shift1 = await createShift(morning.id, 48, { required: 1 });
+      const shift2 = await createShift(morning.id, 72, { required: 2 });
+      await assign(shift1.id, alice.id);
+      testOutbox.length = 0;
+
+      // Swapping Alice from shift1 to shift2, and putting Bob on shift1 (which had capacity 1)
+      const res = await api()
+        .post('/api/shifts/batch-assignments')
+        .set('Authorization', admin.auth)
+        .send({
+          unassign: [{ shiftId: shift1.id, userId: alice.id }],
+          assign: [
+            { shiftId: shift1.id, userId: bob.id },
+            { shiftId: shift2.id, userId: alice.id },
+          ],
+          notify: true,
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ assignedCount: 2, unassignedCount: 1 });
+
+      const a1 = await prisma.shiftAssignment.findMany({ where: { shiftId: shift1.id } });
+      expect(a1.map((a) => a.userId)).toEqual([bob.id]);
+
+      const a2 = await prisma.shiftAssignment.findMany({ where: { shiftId: shift2.id } });
+      expect(a2.map((a) => a.userId)).toEqual([alice.id]);
+
+      // Both pharmacists were notified
+      expect(testOutbox.map((m) => m.to).sort()).toEqual([alice.email, bob.email].sort());
+    });
+
+    it('refuses to unassign a swapped assignment in batch', async () => {
+      const shift = await createShift(morning.id, 48);
+      const a = await assign(shift.id, alice.id);
+      await prisma.shiftAssignment.update({
+        where: { id: a.id },
+        data: { isSwapped: true, userId: bob.id, swappedFromUserId: alice.id },
+      });
+
+      const res = await api()
+        .post('/api/shifts/batch-assignments')
+        .set('Authorization', admin.auth)
+        .send({
+          unassign: [{ shiftId: shift.id, userId: bob.id }],
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.message).toMatch(/cannot be unassigned/);
+    });
+
+    it('enforces capacity during batch assign', async () => {
+      const shift = await createShift(morning.id, 48, { required: 1 });
+      await assign(shift.id, alice.id);
+
+      const res = await api()
+        .post('/api/shifts/batch-assignments')
+        .set('Authorization', admin.auth)
+        .send({
+          assign: [{ shiftId: shift.id, userId: bob.id }],
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.message).toMatch(/already fully staffed/);
+    });
+  });
 });
 
 describe('editing shifts', () => {

@@ -125,6 +125,18 @@ export const listShiftsQuerySchema = dateRangeSchema(62).and(
 
 export const assignUserSchema = z.object({ userId: z.uuid() });
 
+export const batchAssignmentsSchema = z.object({
+  assign: z.array(z.object({ shiftId: z.uuid(), userId: z.uuid() })).default([]),
+  unassign: z.array(z.object({ shiftId: z.uuid(), userId: z.uuid() })).default([]),
+  notify: z.boolean().default(true),
+});
+export type BatchAssignmentsInput = z.infer<typeof batchAssignmentsSchema>;
+
+export interface BatchAssignmentsResultDto {
+  assignedCount: number;
+  unassignedCount: number;
+}
+
 export type StaffingStatus = 'UNDERSTAFFED' | 'FULLY_STAFFED';
 
 export interface ShiftAssignmentDto {
