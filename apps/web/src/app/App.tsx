@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { Spinner } from '@/components/ui/misc';
 import { AccessDenied, SignInPage } from '@/features/auth/SignInPage';
+import { TermsGate } from '@/features/auth/TermsGate';
 import { MyShiftsPage } from '@/features/my-shifts/MyShiftsPage';
 import { SwapRespondPage } from '@/features/public/SwapRespondPage';
 import { SchedulePage } from '@/features/schedule/SchedulePage';
@@ -59,6 +60,7 @@ function RosterGate() {
       />
     );
   }
+  if (!me.data.termsAccepted) return <TermsGate />;
   const isAdmin = me.data.role === 'ADMIN';
   const worksShifts = me.data.worksShifts;
 

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  adminSwapSchema,
   createSwapSchema,
   listSwapsQuerySchema,
   respondWithTokenSchema,
@@ -7,8 +8,9 @@ import {
   viewWithTokenQuerySchema,
 } from '@rx/shared';
 import { parseInput, uuidParamSchema } from '../../lib/validation';
-import { currentUser } from '../../middleware/requireRole';
+import { currentUser, requireAdmin } from '../../middleware/requireRole';
 import {
+  adminSwapAssignments,
   cancelSwapRequest,
   createSwapRequest,
   getSwapRequest,
@@ -28,7 +30,13 @@ swapsRouter.get('/', async (req, res) => {
 /** Colleagues' shifts that the given assignment can be swapped with. */
 swapsRouter.get('/options', async (req, res) => {
   const { assignmentId } = parseInput(swapOptionsQuerySchema, req.query);
-  res.json(await listSwapOptions(currentUser(req).id, assignmentId));
+  const user = currentUser(req);
+  res.json(await listSwapOptions({ id: user.id, isAdmin: user.role === 'ADMIN' }, assignmentId));
+});
+
+/** Admin: swap two pharmacists' shifts immediately, without an accept step. */
+swapsRouter.post('/admin', requireAdmin, async (req, res) => {
+  res.status(201).json(await adminSwapAssignments(parseInput(adminSwapSchema, req.body)));
 });
 
 swapsRouter.get('/:id', async (req, res) => {

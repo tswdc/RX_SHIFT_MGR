@@ -70,6 +70,17 @@ model User {
   worksShifts     Boolean  @default(true)
   /// Deactivated users cannot sign in and are never picked by the auto-scheduler.
   isActive        Boolean  @default(true)
+  /// Directory profile (Graph `/me`) captured at sign-in; refreshed periodically.
+  jobTitle                 String?   @db.VarChar(200)
+  department               String?   @db.VarChar(200)
+  companyName              String?   @db.VarChar(200)
+  onPremisesSamAccountName String?   @db.VarChar(200)
+  /// The full `/me` response, for fields not promoted to columns.
+  directoryProfile         Json?
+  profileSyncedAt          DateTime? @db.Timestamptz(3)
+  /// Terms of Use / Privacy Notice version the user accepted, and when.
+  termsVersion             String?   @db.VarChar(32)
+  termsAcceptedAt          DateTime? @db.Timestamptz(3)
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 

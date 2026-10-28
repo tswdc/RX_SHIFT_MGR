@@ -1,17 +1,26 @@
 import type { ShiftDto } from '@rx/shared';
-import { CalendarDays, LayoutGrid, List, Plus, Wand2 } from 'lucide-react';
+import { CalendarDays, LayoutGrid, List, Plus, Upload, Wand2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { AgendaView } from '@/components/calendar/AgendaView';
 import { AutoAssignSheet } from '@/components/shifts/AutoAssignSheet';
+import { ImportAssignmentsDialog } from '@/components/shifts/ImportAssignmentsDialog';
 import { ShiftDetailsSheet } from '@/components/shifts/ShiftDetailsSheet';
 import { ShiftFormSheet, type ShiftFormTarget } from '@/components/shifts/ShiftFormSheet';
-import { ShiftPlanningGrid } from '@/components/shifts/ShiftPlanningGrid';
+import { type GridSpan, ShiftPlanningGrid } from '@/components/shifts/ShiftPlanningGrid';
 import { Button } from '@/components/ui/button';
 import { CheckboxRow, Select } from '@/components/ui/form';
 import { ErrorNotice, PageHeader, Segmented, Spinner } from '@/components/ui/misc';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { errorMessage } from '@/lib/api';
-import { addDays, fromLocalDate, now, toLocalDate, weekStart } from '@/lib/dates';
+import {
+  addDays,
+  fromLocalDate,
+  monthEnd,
+  monthStart,
+  now,
+  toLocalDate,
+  weekStart,
+} from '@/lib/dates';
 import { useCoworkers, useMe, useShiftTags, useShifts } from '@/lib/queries';
 
 // FullCalendar is the largest dependency; phones default to the list and may never need it.
@@ -36,6 +45,7 @@ export function SchedulePage() {
   const activeView: View = view ?? (isDesktop ? 'calendar' : 'list');
   const [selectedDay, setSelectedDay] = useState<Date>(now);
   const [calendarRange, setCalendarRange] = useState<{ from: string; to: string } | null>(null);
+  const [gridSpan, setGridSpan] = useState<GridSpan>('week');
   const [tagId, setTagId] = useState('');
   const [userId, setUserId] = useState('');
   const [mine, setMine] = useState(false);
@@ -44,15 +54,21 @@ export function SchedulePage() {
   const [selected, setSelected] = useState<ShiftDto | null>(null);
   const [formTarget, setFormTarget] = useState<ShiftFormTarget | null>(null);
   const [autoAssignOpen, setAutoAssignOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
-  // The list always loads the selected week; the calendar loads what it shows.
+  // The list loads the selected week; the grid the selected week or month; the calendar what it shows.
   const range =
     activeView === 'calendar' && calendarRange
       ? calendarRange
-      : {
-          from: toLocalDate(weekStart(selectedDay)),
-          to: toLocalDate(addDays(weekStart(selectedDay), 6)),
-        };
+      : activeView === 'grid' && gridSpan === 'month'
+        ? {
+            from: toLocalDate(monthStart(selectedDay)),
+            to: toLocalDate(monthEnd(selectedDay)),
+          }
+        : {
+            from: toLocalDate(weekStart(selectedDay)),
+            to: toLocalDate(addDays(weekStart(selectedDay), 6)),
+          };
 
   const shifts = useShifts({
     ...range,
@@ -74,6 +90,9 @@ export function SchedulePage() {
         actions={
           isAdmin && (
             <>
+              <Button variant="outline" onClick={() => setImportOpen(true)}>
+                <Upload /> Import
+              </Button>
               <Button variant="outline" onClick={() => setAutoAssignOpen(true)}>
                 <Wand2 /> Auto-assign
               </Button>
@@ -168,6 +187,8 @@ export function SchedulePage() {
             shifts={shifts.data ?? []}
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
+            span={gridSpan}
+            onSpanChange={setGridSpan}
             isAdmin={isAdmin}
             meId={me?.id}
             onSelectShift={setSelected}
@@ -199,6 +220,7 @@ export function SchedulePage() {
       {isAdmin && (
         <>
           <ShiftFormSheet target={formTarget} onClose={() => setFormTarget(null)} />
+          <ImportAssignmentsDialog open={importOpen} onOpenChange={setImportOpen} />
           <AutoAssignSheet
             open={autoAssignOpen}
             onOpenChange={setAutoAssignOpen}

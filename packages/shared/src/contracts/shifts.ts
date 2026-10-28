@@ -137,6 +137,28 @@ export interface BatchAssignmentsResultDto {
   unassignedCount: number;
 }
 
+export const importAssignmentsQuerySchema = z.object({
+  dryRun: booleanQuerySchema.default(false),
+  notify: booleanQuerySchema.default(true),
+});
+
+export interface AssignmentImportRowError {
+  /** 1-based row number in the file, counting the header row as row 1. */
+  row: number;
+  email?: string;
+  messages: string[];
+}
+
+export interface AssignmentImportResult {
+  dryRun: boolean;
+  totalRows: number;
+  /** New assignments created (or that would be, on a dry run). */
+  assigned: number;
+  /** Rows whose person already works that shift. */
+  alreadyAssigned: number;
+  errors: AssignmentImportRowError[];
+}
+
 export type StaffingStatus = 'UNDERSTAFFED' | 'FULLY_STAFFED';
 
 export interface ShiftAssignmentDto {

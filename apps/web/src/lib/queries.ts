@@ -20,6 +20,8 @@ export interface Me {
   fullName: string;
   role: Role;
   worksShifts: boolean;
+  /** Whether the user has accepted the current Terms of Use and Privacy Notice. */
+  termsAccepted: boolean;
 }
 
 export interface ShiftFilters {

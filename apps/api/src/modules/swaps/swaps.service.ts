@@ -308,6 +308,83 @@ export async function createSwapRequest(
   return toSwapDto(request);
 }
 
+/**
+ * An admin swaps two pharmacists' shifts directly. Every swap rule still
+ * applies; the request is recorded as ACCEPTED (for the history) and both
+ * pharmacists are told, without the accept/decline step.
+ */
+export async function adminSwapAssignments(input: {
+  assignmentAId: string;
+  assignmentBId: string;
+}): Promise<SwapRequestDto> {
+  const now = new Date();
+  const request = await prisma.$transaction(async (tx) => {
+    const locked = await lockAssignments(tx, [input.assignmentAId, input.assignmentBId]);
+    const a = locked.get(input.assignmentAId);
+    const b = locked.get(input.assignmentBId);
+    if (!a || !b) throw notFound('Shift assignment not found');
+    await assertSwapAllowed(tx, a, b, now);
+
+    // Recorded before the exchange: the table's integrity trigger checks the
+    // owners and the unswapped state as they are right now.
+    const request = await tx.shiftSwapRequest.create({
+      data: {
+        requesterAssignmentId: a.id,
+        targetAssignmentId: b.id,
+        requesterId: a.userId,
+        targetUserId: b.userId,
+        status: 'ACCEPTED',
+        expiresAt: swapDeadline(a.shift, b.shift),
+        respondedAt: now,
+      },
+      include: swapInclude,
+    });
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      await tx.shiftAssignment.update({
+        where: { id: from.id },
+        data: {
+          userId: to.userId,
+          isSwapped: true,
+          swappedFromUserId: from.userId,
+          reminderSent: false,
+        },
+      });
+    }
+    return request;
+  });
+
+  const aShift = shiftInfo(request.requesterAssignment.shift);
+  const bShift = shiftInfo(request.targetAssignment.shift);
+  await sendEmails([
+    routed(
+      swapAcceptedEmail({
+        recipient: request.requester,
+        other: request.targetUser,
+        newShift: bShift,
+        oldShift: aShift,
+      }),
+      request.id,
+      'ACCEPTED',
+      request.requesterId,
+    ),
+    routed(
+      swapAcceptedEmail({
+        recipient: request.targetUser,
+        other: request.requester,
+        newShift: aShift,
+        oldShift: bShift,
+      }),
+      request.id,
+      'ACCEPTED',
+      request.targetUserId,
+    ),
+  ]);
+  return toSwapDto(request);
+}
+
 /** The requester withdraws a PENDING request. */
 export async function cancelSwapRequest(
   userId: string,
@@ -644,7 +721,7 @@ const OPTIONS_HORIZON_DAYS = 90;
 
 /** Colleagues' assignments that the given assignment could be swapped with right now. */
 export async function listSwapOptions(
-  userId: string,
+  caller: { id: string; isAdmin: boolean },
   assignmentId: string,
 ): Promise<{ blockedReason: string | null; options: SwapOptionDto[] }> {
   const now = new Date();
@@ -652,7 +729,12 @@ export async function listSwapOptions(
     where: { id: assignmentId },
     include: assignmentInclude,
   });
-  if (!mine || mine.userId !== userId) throw notFound('Shift assignment not found');
+  // Admins may arrange a swap for any pharmacist, so the assignment's owner is
+  // the one swapping, not the caller.
+  if (!mine || (mine.userId !== caller.id && !caller.isAdmin)) {
+    throw notFound('Shift assignment not found');
+  }
+  const userId = mine.userId;
 
   const pendingMine = await pendingSwapAssignmentIds(prisma, [mine.id]);
   const blockedReason = swapBlockedReason(mine, pendingMine.has(mine.id), now);
