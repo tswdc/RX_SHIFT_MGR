@@ -14,7 +14,7 @@ import { config } from './config';
 /*
  * Shifts are defined in the pharmacy's timezone (APP_TIMEZONE on the API), so
  * every date shown or picked here is in that zone too, not the device's: a
- * phone set to another timezone still sees "08:00–16:00" for the Morning Shift.
+ * phone set to another timezone still sees "08:00–16:00" for the ช่วงเช้า.
  * TZDate makes date-fns calculate and format in that zone.
  */
 

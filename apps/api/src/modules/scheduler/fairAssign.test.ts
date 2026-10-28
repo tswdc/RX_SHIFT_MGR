@@ -31,7 +31,7 @@ function week(days: number, required = 1): EngineShift[] {
 const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `u${i}` }));
 
 describe('assignFairly', () => {
-  it('fills every seat and spreads Morning and Evening shifts evenly', () => {
+  it('fills every seat and spreads ช่วงเช้า and ช่วงเย็น shifts evenly', () => {
     const result = assignFairly({
       shifts: week(6, 2),
       candidates: people(4),

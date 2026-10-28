@@ -29,7 +29,7 @@ export function ShiftTagsPanel() {
         <ErrorNotice message={errorMessage(tags.error)} />
       ) : tags.data.length === 0 ? (
         <EmptyState icon={<Tags />} title="No shift tags yet">
-          Add “Morning Shift” and “Evening Shift” to start scheduling.
+          Add “ช่วงเช้า” and “ช่วงเย็น” to start scheduling.
         </EmptyState>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -124,7 +124,7 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
       }}
     >
       <Field label="Name" htmlFor="t-name">
-        <Input id="t-name" value={form.name} onChange={set('name')} placeholder="Morning Shift" />
+        <Input id="t-name" value={form.name} onChange={set('name')} placeholder="ช่วงเช้า" />
       </Field>
       <Field label="Colour" htmlFor="t-color">
         <div className="flex gap-2">

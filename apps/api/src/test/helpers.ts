@@ -57,10 +57,10 @@ export async function createUser(
 
 export async function createShiftFor(userId: string, startsInHours: number): Promise<string> {
   const tag =
-    (await prisma.shiftTag.findFirst({ where: { name: 'Morning Shift' } })) ??
+    (await prisma.shiftTag.findFirst({ where: { name: 'ช่วงเช้า' } })) ??
     (await prisma.shiftTag.create({
       data: {
-        name: 'Morning Shift',
+        name: 'ช่วงเช้า',
         colorCode: '#F59E0B',
         defaultStartTime: '08:00',
         defaultEndTime: '16:00',

@@ -30,7 +30,7 @@ beforeEach(async () => {
   testOutbox.length = 0;
   alice = await createUser('PHARMACY', { fullName: 'Alice' });
   bob = await createUser('PHARMACY', { fullName: 'Bob' });
-  tagId = (await createTag('Morning Shift')).id;
+  tagId = (await createTag('ช่วงเช้า')).id;
   entra = fakeEntra();
   setMailAuthAdapter(entra.adapter);
   delegated = scriptedProvider('GRAPH_API_DELEGATED');

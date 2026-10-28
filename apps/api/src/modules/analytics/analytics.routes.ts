@@ -13,7 +13,7 @@ const round = (hours: number) => Math.round(hours * 100) / 100;
 /**
  * Staffing summary for a local date range: totals, open vs filled seats, a
  * per-tag breakdown, the caller's own counts and (admins) every active
- * pharmacist's Morning/Evening/total counts to verify even distribution.
+ * pharmacist's ช่วงเช้า/ช่วงเย็น/total counts to verify even distribution.
  * Hours are shift length × assigned pharmacists. Tag-keyed maps use the tag name.
  */
 async function buildSummary(

@@ -20,7 +20,7 @@ export const createPersonnelSchema = z.object({
   email: emailSchema,
   fullName: fullNameSchema,
   role: roleSchema.default('PHARMACY'),
-  /** Only meaningful for admins; pharmacy staff always work shifts. Defaults to false for admins. */
+  /** Whether the person works shifts. Defaults to true for pharmacists, false for admins; false marks a pharmacist unavailable (e.g. on leave). */
   worksShifts: z.boolean().optional(),
   isActive: z.boolean().default(true),
 });
@@ -64,7 +64,7 @@ export const personnelImportRowSchema = z.object({
     .default('PHARMACY')
     .transform((value) => (value === '' ? 'PHARMACY' : value))
     .pipe(roleSchema),
-  /** Blank = default (pharmacy staff yes, new admins no, existing admins unchanged). */
+  /** Blank = default (new pharmacists yes, new admins no, existing people unchanged). */
   worksShifts: z
     .string()
     .trim()

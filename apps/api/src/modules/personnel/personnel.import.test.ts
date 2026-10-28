@@ -132,7 +132,7 @@ describe('personnel import', () => {
 });
 
 describe('personnel import: worksShifts', () => {
-  it('reads the optional worksShifts column for admins', async () => {
+  it('reads the optional worksShifts column (no marks a pharmacist unavailable)', async () => {
     const res = await upload(
       [
         'email,fullName,role,worksShifts',
@@ -147,7 +147,7 @@ describe('personnel import: worksShifts', () => {
     const flag = (email: string) => rows.find((u) => u.email === email)?.worksShifts;
     expect(flag('both@pharmacy.test')).toBe(true);
     expect(flag('only@pharmacy.test')).toBe(false);
-    expect(flag('pharm@pharmacy.test')).toBe(true);
+    expect(flag('pharm@pharmacy.test')).toBe(false);
   });
 
   it('rejects an unreadable worksShifts value', async () => {

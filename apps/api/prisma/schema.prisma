@@ -94,7 +94,7 @@ model User {
   @@index([role, isActive])
 }
 
-/// A category of shift ("Morning Shift", "Evening Shift") with defaults used
+/// A category of shift ("ช่วงเช้า", "ช่วงเย็น") with defaults used
 /// when an admin creates shifts. Fair auto-assignment balances counts per tag.
 ///
 /// DB rules: colorCode is "#RRGGBB"; default times are "HH:MM";

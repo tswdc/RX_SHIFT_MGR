@@ -215,6 +215,9 @@ function PersonBadges({ person }: { person: PersonnelDto }) {
         {ROLE_LABEL[person.role]}
       </Badge>
       {person.role === 'ADMIN' && person.worksShifts && <Badge variant="outline">Pharmacist</Badge>}
+      {person.role === 'PHARMACY' && !person.worksShifts && (
+        <Badge variant="warning">Unavailable for shifts</Badge>
+      )}
       {!person.isActive && <Badge variant="destructive">Inactive</Badge>}
       {person.isActive && !person.isLinked && <Badge variant="warning">Not signed in yet</Badge>}
     </span>
@@ -262,7 +265,7 @@ function PersonForm({
   const [fullName, setFullName] = useState(person?.fullName ?? '');
   const [email, setEmail] = useState(person?.email ?? '');
   const [role, setRole] = useState<Role>(person?.role ?? 'PHARMACY');
-  const [worksShifts, setWorksShifts] = useState(person?.worksShifts ?? false);
+  const [worksShifts, setWorksShifts] = useState(person?.worksShifts ?? true);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -272,7 +275,7 @@ function PersonForm({
         fullName,
         email,
         role,
-        worksShifts: role === 'ADMIN' ? worksShifts : true,
+        worksShifts,
       });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Check the form');
       const { fullName: n, email: e, role: r, worksShifts: w } = parsed.data;
@@ -325,18 +328,29 @@ function PersonForm({
           id="p-role"
           value={role}
           disabled={person?.id === meId}
-          onChange={(e) => setRole(e.target.value as Role)}
+          onChange={(e) => {
+            const next = e.target.value as Role;
+            setRole(next);
+            // Pharmacists start out available; admins keep their saved value (new admins: no).
+            setWorksShifts(
+              next === 'PHARMACY' ? true : person?.role === 'ADMIN' ? person.worksShifts : false,
+            );
+          }}
         >
           <option value="PHARMACY">Pharmacist</option>
           <option value="ADMIN">Admin</option>
         </Select>
       </Field>
-      {role === 'ADMIN' && (
-        <CheckboxRow
-          label="Also works pharmacy shifts"
-          checked={worksShifts}
-          onChange={(e) => setWorksShifts(e.target.checked)}
-        />
+      <CheckboxRow
+        label={role === 'ADMIN' ? 'Also works pharmacy shifts' : 'Available for shifts'}
+        checked={worksShifts}
+        onChange={(e) => setWorksShifts(e.target.checked)}
+      />
+      {role === 'PHARMACY' && !worksShifts && (
+        <p className="-mt-2 text-sm text-muted-foreground">
+          Untick while on leave (maternity, study, …). Their upcoming shifts and pending swaps are
+          released, and they can be made available again later.
+        </p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={save.isPending}>
@@ -431,7 +445,7 @@ function ImportSheet({
         onOpenChange(next);
       }}
       title="Import personnel"
-      description="CSV or Excel with the columns email, fullName and role (ADMIN or PHARMACY). Optional worksShifts (yes or no) lets an admin also work shifts."
+      description="CSV or Excel with the columns email, fullName and role (ADMIN or PHARMACY). Optional worksShifts (yes or no): no marks a pharmacist unavailable (e.g. on leave); yes lets an admin also work shifts."
       footer={
         result?.dryRun && result.errors.length === 0 ? (
           <Button disabled={upload.isPending} onClick={() => upload.mutate(false)}>
@@ -544,6 +558,7 @@ function ImportSheet({
                       <p className="text-xs text-muted-foreground">
                         {row.role}
                         {row.worksShifts && row.role === 'ADMIN' ? ' · works shifts' : ''}
+                        {!row.worksShifts && row.role === 'PHARMACY' ? ' · unavailable' : ''}
                         {row.changes?.length ? ` · ${row.changes.join('; ')}` : ''}
                       </p>
                     </li>
