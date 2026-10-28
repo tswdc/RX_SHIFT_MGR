@@ -29,7 +29,7 @@ export function ShiftDetailsSheet({ shift, me, onClose, onEdit }: ShiftDetailsSh
     <ResponsiveDialog
       open={shift !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={shift?.tag.name ?? 'Shift'}
+      title={shift?.tag.name ?? 'เวร'}
       description={shift ? formatShiftFull(shift.startTime, shift.endTime) : undefined}
     >
       {shift && (
@@ -65,7 +65,7 @@ function ShiftDetailsBody({
 
   const unassign = useApiMutation(
     (assignmentId: string) => api.delete(`/shifts/${shift.id}/assignments/${assignmentId}`),
-    { invalidate: SCHEDULE_KEYS, success: 'Pharmacist removed from the shift', onSuccess: onClose },
+    { invalidate: SCHEDULE_KEYS, success: 'นำเภสัชกรออกจากเวรแล้ว', onSuccess: onClose },
   );
   const remove = useApiMutation(
     (series: boolean) =>
@@ -74,7 +74,7 @@ function ShiftDetailsBody({
             fromDate: toLocalDate(parseISO(shift.startTime)),
           })
         : api.delete(`/shifts/${shift.id}`),
-    { invalidate: SCHEDULE_KEYS, success: 'Shift deleted', onSuccess: onClose },
+    { invalidate: SCHEDULE_KEYS, success: 'ลบเวรแล้ว', onSuccess: onClose },
   );
 
   return (
@@ -86,7 +86,7 @@ function ShiftDetailsBody({
           aria-hidden
         />
         <CapacityBadge assigned={shift.assignedCount} required={shift.requiredStaffCount} />
-        {shift.recurrenceGroupId && <Badge variant="outline">Recurring</Badge>}
+        {shift.recurrenceGroupId && <Badge variant="outline">ซ้ำ</Badge>}
       </div>
 
       {shift.notes && (
@@ -94,9 +94,9 @@ function ShiftDetailsBody({
       )}
 
       <section>
-        <h3 className="mb-2 text-sm font-semibold">On duty</h3>
+        <h3 className="mb-2 text-sm font-semibold">เภสัชกรที่อยู่เวร</h3>
         {shift.assignments.length === 0 ? (
-          <p className="text-sm text-understaffed">No one is assigned yet.</p>
+          <p className="text-sm text-understaffed">ยังไม่มีผู้ได้รับมอบหมาย</p>
         ) : (
           <ul className="flex flex-col divide-y rounded-xl border">
             {shift.assignments.map((a) => (
@@ -104,20 +104,20 @@ function ShiftDetailsBody({
                 <AvatarStack people={[{ id: a.userId, name: a.fullName }]} size="md" />
                 <span className="flex-1 text-sm font-medium">
                   {a.fullName}
-                  {a.userId === meId && <span className="ml-1 text-primary">(you)</span>}
+                  {a.userId === meId && <span className="ml-1 text-primary">(คุณ)</span>}
                 </span>
                 {a.isSwapped && <SwapLockedBadge />}
                 {a.hasPendingSwap && (
                   <Badge variant="warning">
                     <Clock className="size-3" aria-hidden />
-                    Swap pending
+                    รอการแลกเวร
                   </Badge>
                 )}
                 {isAdmin && !started && !a.isSwapped && !a.hasPendingSwap && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Swap ${a.fullName}'s shift`}
+                    aria-label={`แลกเวรของ ${a.fullName}`}
                     onClick={() =>
                       setSwapSource({ assignmentId: a.id, fullName: a.fullName, shift })
                     }
@@ -129,7 +129,7 @@ function ShiftDetailsBody({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Remove ${a.fullName}`}
+                    aria-label={`นำ ${a.fullName} ออก`}
                     disabled={unassign.isPending}
                     onClick={() => unassign.mutate(a.id)}
                   >
@@ -144,7 +144,7 @@ function ShiftDetailsBody({
 
       {mine && !started && (
         <Button asChild variant="outline">
-          <Link to={`/my-shifts?swap=${mine.id}`}>Swap this shift</Link>
+          <Link to={`/my-shifts?swap=${mine.id}`}>แลกเวรนี้</Link>
         </Button>
       )}
 
@@ -156,28 +156,27 @@ function ShiftDetailsBody({
         <section className="flex flex-col gap-2 border-t pt-4">
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => onEdit(shift)} className="flex-1">
-              <Pencil /> Edit shift
+              <Pencil /> แก้ไขเวร
             </Button>
             <Button
               variant="outline"
               onClick={() => setConfirmDelete((v) => !v)}
               className="flex-1 text-destructive"
             >
-              <Trash2 /> Delete
+              <Trash2 /> ลบ
             </Button>
           </div>
           {confirmDelete && (
             <div className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
               <p className="text-sm">
-                Deleting removes everyone assigned to this shift and cancels its pending swap
-                requests.
+                การลบจะนำทุกคนที่ได้รับมอบหมายออกจากเวรนี้ และยกเลิกคำขอแลกเวรที่ค้างอยู่
               </p>
               <Button
                 variant="destructive"
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(false)}
               >
-                Delete this shift
+                ลบเวรนี้
               </Button>
               {shift.recurrenceGroupId && (
                 <Button
@@ -185,7 +184,7 @@ function ShiftDetailsBody({
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(true)}
                 >
-                  Delete this and later shifts in the series
+                  ลบเวรนี้และเวรถัดไปในชุดเดียวกัน
                 </Button>
               )}
             </div>
@@ -220,7 +219,7 @@ function AssignPharmacist({ shift }: { shift: ShiftDto }) {
     () => api.post(`/shifts/${shift.id}/assignments`, { userId }, { notify }),
     {
       invalidate: SCHEDULE_KEYS,
-      success: 'Pharmacist assigned',
+      success: 'มอบหมายเภสัชกรแล้ว',
       onSuccess: () => {
         setUserId('');
         setPreviewOpen(false);
@@ -234,11 +233,11 @@ function AssignPharmacist({ shift }: { shift: ShiftDto }) {
   return (
     <section className="flex flex-col gap-3 rounded-xl border p-3">
       <h3 className="text-sm font-semibold">
-        Fill a seat ({shift.requiredStaffCount - shift.assignedCount} open)
+        เติมตำแหน่งว่าง (ว่าง {shift.requiredStaffCount - shift.assignedCount})
       </h3>
-      <Field label="Pharmacist" htmlFor="assign-user">
+      <Field label="เภสัชกร" htmlFor="assign-user">
         <Select id="assign-user" value={userId} onChange={(e) => setUserId(e.target.value)}>
-          <option value="">Choose a pharmacist…</option>
+          <option value="">เลือกเภสัชกร…</option>
           {candidates.map((c) => (
             <option key={c.id} value={c.id}>
               {c.fullName}
@@ -247,38 +246,38 @@ function AssignPharmacist({ shift }: { shift: ShiftDto }) {
         </Select>
       </Field>
       <CheckboxRow
-        label="Email the pharmacist"
+        label="ส่งอีเมลแจ้งเภสัชกร"
         checked={notify}
         onChange={(e) => setNotify(e.target.checked)}
       />
       <Button disabled={!userId || assign.isPending} onClick={handleAssign}>
-        <UserPlus /> Assign
+        <UserPlus /> มอบหมาย
       </Button>
 
       <ResponsiveDialog
         open={previewOpen}
         onOpenChange={setPreviewOpen}
-        title="Preview email"
-        description="Review what will be sent, then save. Nothing is sent until you confirm."
+        title="ตัวอย่างอีเมล"
+        description="ตรวจสอบเนื้อหาที่จะส่ง แล้วจึงบันทึก ระบบจะไม่ส่งอะไรจนกว่าคุณจะยืนยัน"
       >
         {person && (
           <div className="flex flex-col gap-4">
             <div className="rounded-xl border p-3 text-sm">
-              <p className="text-xs text-muted-foreground">To: {person.fullName}</p>
+              <p className="text-xs text-muted-foreground">ถึง: {person.fullName}</p>
               <p className="mt-1 font-medium">คุณมีเวรร้านยา 1 ครั้ง</p>
               <p className="mt-2 text-muted-foreground">เรียน {person.fullName},</p>
               <p className="text-muted-foreground">คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ดังนี้:</p>
               <p className="mt-2">
-                Shift 1: {shift.tag.name} · {formatShiftDate(shift.startTime)},{' '}
+                เวรที่ 1: {shift.tag.name} · {formatShiftDate(shift.startTime)},{' '}
                 {formatShiftTime(shift.startTime, shift.endTime)}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={() => setPreviewOpen(false)}>
-                Back
+                ย้อนกลับ
               </Button>
               <Button disabled={assign.isPending} onClick={() => assign.mutate(undefined)}>
-                {assign.isPending ? 'Saving…' : 'Save & send'}
+                {assign.isPending ? 'กำลังบันทึก…' : 'บันทึกและส่ง'}
               </Button>
             </div>
           </div>

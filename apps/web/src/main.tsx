@@ -28,8 +28,8 @@ async function runRedirectBridge() {
     console.error('Microsoft sign-in response could not be processed', error);
     root.render(
       <p style={{ padding: 24, fontFamily: 'system-ui' }}>
-        Sign-in didn’t complete: {error instanceof Error ? error.message : String(error)}.{' '}
-        <a href="/">Back to RX Shift Manager</a>
+        เข้าสู่ระบบไม่สำเร็จ: {error instanceof Error ? error.message : String(error)}.{' '}
+        <a href="/">กลับไปที่ RX Shift Manager</a>
       </p>,
     );
   }

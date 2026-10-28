@@ -5,10 +5,10 @@ export function SwapLockedBadge() {
   return (
     <Badge
       variant="locked"
-      title="Shifts that have already been swapped once cannot be swapped again"
+      title="เวรที่แลกไปแล้วหนึ่งครั้งไม่สามารถแลกซ้ำได้"
     >
       <Lock className="size-3" aria-hidden />
-      Swapped (Locked)
+      แลกแล้ว (ล็อก)
     </Badge>
   );
 }

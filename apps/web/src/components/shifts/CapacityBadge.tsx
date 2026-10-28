@@ -12,11 +12,11 @@ export function CapacityBadge({
   const full = assigned >= required;
   const label = compact
     ? `${assigned}/${required}`
-    : `${full ? 'Fully staffed' : 'Understaffed'}: ${assigned}/${required} Pharmacist${required === 1 ? '' : 's'}`;
+    : `${full ? 'คนครบ' : 'ขาดคน'}: ${assigned}/${required} เภสัชกร`;
   return (
     <Badge
       variant={full ? 'full' : 'understaffed'}
-      aria-label={`${assigned} of ${required} pharmacists assigned`}
+      aria-label={`จัดเภสัชกรแล้ว ${assigned} จาก ${required} คน`}
     >
       {label}
     </Badge>

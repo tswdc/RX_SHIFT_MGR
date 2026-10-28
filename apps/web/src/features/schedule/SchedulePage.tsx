@@ -92,24 +92,24 @@ export function SchedulePage() {
   return (
     <div>
       <PageHeader
-        title="Schedule"
+        title="ตารางเวร"
         actions={
           <>
             <Button variant="outline" onClick={() => setExportOpen(true)}>
-              <FileDown /> Export PDF
+              <FileDown /> ส่งออก PDF
             </Button>
             {isAdmin && (
               <>
                 <Button variant="outline" onClick={() => setImportOpen(true)}>
-                  <Upload /> Import
+                  <Upload /> นำเข้า
                 </Button>
                 <Button variant="outline" onClick={() => setAutoAssignOpen(true)}>
-                  <Wand2 /> Auto-assign
+                  <Wand2 /> จัดเวรอัตโนมัติ
                 </Button>
                 <Button
                   onClick={() => setFormTarget({ mode: 'create', date: toLocalDate(selectedDay) })}
                 >
-                  <Plus /> New shift
+                  <Plus /> เพิ่มเวรใหม่
                 </Button>
               </>
             )}
@@ -119,23 +119,23 @@ export function SchedulePage() {
 
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
         <Segmented
-          label="View"
+          label="มุมมอง"
           value={activeView}
           onChange={setView}
           options={[
-            { value: 'calendar', label: 'Calendar', icon: <CalendarDays /> },
-            { value: 'list', label: 'List', icon: <List /> },
-            { value: 'grid', label: 'Grid', icon: <LayoutGrid /> },
+            { value: 'calendar', label: 'ปฏิทิน', icon: <CalendarDays /> },
+            { value: 'list', label: 'รายการ', icon: <List /> },
+            { value: 'grid', label: 'ตาราง', icon: <LayoutGrid /> },
           ]}
         />
         <div className="grid grid-cols-2 gap-2 md:flex md:flex-1 md:flex-wrap md:items-center">
           <Select
-            aria-label="Filter by shift tag"
+            aria-label="กรองตามประเภทเวร"
             value={tagId}
             onChange={(e) => setTagId(e.target.value)}
             className="md:w-48"
           >
-            <option value="">All shift tags</option>
+            <option value="">ทุกประเภทเวร</option>
             {tags.map((tag) => (
               <option key={tag.id} value={tag.id}>
                 {tag.name}
@@ -143,7 +143,7 @@ export function SchedulePage() {
             ))}
           </Select>
           <Select
-            aria-label="Filter by pharmacist"
+            aria-label="กรองตามเภสัชกร"
             value={userId}
             onChange={(e) => {
               setUserId(e.target.value);
@@ -151,7 +151,7 @@ export function SchedulePage() {
             }}
             className="md:w-56"
           >
-            <option value="">All pharmacists</option>
+            <option value="">เภสัชกรทุกคน</option>
             {coworkers
               .filter((c) => c.worksShifts)
               .map((c) => (
@@ -161,7 +161,7 @@ export function SchedulePage() {
               ))}
           </Select>
           <CheckboxRow
-            label="Only my shifts"
+            label="เฉพาะเวรของฉัน"
             checked={mine}
             onChange={(e) => {
               setMine(e.target.checked);
@@ -169,13 +169,13 @@ export function SchedulePage() {
             }}
           />
           <CheckboxRow
-            label="Understaffed only"
+            label="เฉพาะเวรที่ขาดคน"
             checked={understaffed}
             onChange={(e) => setUnderstaffed(e.target.checked)}
           />
           {activeView === 'calendar' && (
             <CheckboxRow
-              label="Show first names"
+              label="แสดงชื่อต้น"
               checked={showFirstNames}
               onChange={(e) => setShowFirstNames(e.target.checked)}
             />

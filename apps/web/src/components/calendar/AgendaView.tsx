@@ -61,7 +61,7 @@ export function AgendaView({
             type="button"
             onClick={() => onSelectDay(addDays(selectedDay, -7))}
             className="grid size-tap place-items-center rounded-lg hover:bg-accent"
-            aria-label="Previous week"
+            aria-label="สัปดาห์ก่อนหน้า"
           >
             <ChevronLeft className="size-5" />
           </button>
@@ -70,12 +70,12 @@ export function AgendaView({
             type="button"
             onClick={() => onSelectDay(addDays(selectedDay, 7))}
             className="grid size-tap place-items-center rounded-lg hover:bg-accent"
-            aria-label="Next week"
+            aria-label="สัปดาห์ถัดไป"
           >
             <ChevronRight className="size-5" />
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1" role="tablist" aria-label="Day">
+        <div className="grid grid-cols-7 gap-1" role="tablist" aria-label="วัน">
           {week.map((day) => {
             const count = shiftsOn(day).length;
             const understaffed = shiftsOn(day).some((s) => s.staffingStatus === 'UNDERSTAFFED');
@@ -124,11 +124,11 @@ export function AgendaView({
               </h2>
               {list.length === 0 ? (
                 singleDay ? (
-                  <EmptyState icon={<CalendarX />} title="No shifts on this day">
-                    Swipe left or right to see other days.
+                  <EmptyState icon={<CalendarX />} title="ไม่มีเวรในวันนี้">
+                    ปัดซ้ายหรือขวาเพื่อดูวันอื่น
                   </EmptyState>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No shifts</p>
+                  <p className="text-sm text-muted-foreground">ไม่มีเวร</p>
                 )
               ) : (
                 <div className="flex flex-col gap-2">

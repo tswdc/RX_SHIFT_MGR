@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { SwapStatus } from '../domain';
 
 export const SWAP_LOCKED_MESSAGE =
-  'Shifts that have already been swapped once cannot be swapped again';
-export const SWAP_CANCELLED_MESSAGE = 'This swap request was cancelled by the requester.';
+  'เวรที่แลกไปแล้วหนึ่งครั้งไม่สามารถแลกซ้ำได้';
+export const SWAP_CANCELLED_MESSAGE = 'ผู้ขอได้ยกเลิกคำขอแลกเวรนี้แล้ว';
 
 export const createSwapSchema = z.object({
   requesterAssignmentId: z.uuid(),

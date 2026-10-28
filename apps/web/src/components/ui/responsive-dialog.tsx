@@ -59,7 +59,7 @@ export function ResponsiveDialog({
               </div>
               <DialogPrimitive.Close
                 className="-m-2 grid size-tap place-items-center rounded-lg hover:bg-accent"
-                aria-label="Close"
+                aria-label="ปิด"
               >
                 <X className="size-5" />
               </DialogPrimitive.Close>

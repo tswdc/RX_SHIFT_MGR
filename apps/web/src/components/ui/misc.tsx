@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-export function Spinner({ className, label = 'Loading' }: { className?: string; label?: string }) {
+export function Spinner({ className, label = 'กำลังโหลด' }: { className?: string; label?: string }) {
   return (
     <div
       role="status"

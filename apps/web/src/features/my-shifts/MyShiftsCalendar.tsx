@@ -17,7 +17,7 @@ import {
 } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAYS = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
 
 export function MyShiftsCalendar({
   assignments,
@@ -55,7 +55,7 @@ export function MyShiftsCalendar({
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Previous month"
+            aria-label="เดือนก่อนหน้า"
             onClick={() => setMonth((m) => addMonths(m, -1))}
           >
             <ChevronLeft />
@@ -64,7 +64,7 @@ export function MyShiftsCalendar({
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Next month"
+            aria-label="เดือนถัดไป"
             onClick={() => setMonth((m) => addMonths(m, 1))}
           >
             <ChevronRight />

@@ -6,13 +6,13 @@ export const emailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .pipe(z.email({ message: 'Must be a valid email address' }).max(320));
+  .pipe(z.email({ message: 'อีเมลไม่ถูกต้อง' }).max(320));
 
 export const fullNameSchema = z
   .string()
   .trim()
-  .min(1, 'Full name is required')
-  .max(200, 'Full name must be at most 200 characters');
+  .min(1, 'กรุณากรอกชื่อ-นามสกุล')
+  .max(200, 'ชื่อ-นามสกุลต้องไม่เกิน 200 ตัวอักษร');
 
 export const roleSchema = z.enum(ROLES);
 
@@ -35,7 +35,7 @@ export const updatePersonnelSchema = z
     isActive: z.boolean(),
   })
   .partial()
-  .refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update');
+  .refine((value) => Object.keys(value).length > 0, 'ระบุข้อมูลที่ต้องการอัปเดตอย่างน้อยหนึ่งช่อง');
 export type UpdatePersonnelInput = z.input<typeof updatePersonnelSchema>;
 
 const booleanQuery = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -73,7 +73,7 @@ export const personnelImportRowSchema = z.object({
       if (value === '') return undefined;
       if (['yes', 'y', 'true', '1'].includes(value)) return true;
       if (['no', 'n', 'false', '0'].includes(value)) return false;
-      ctx.addIssue({ code: 'custom', message: 'worksShifts must be yes or no' });
+      ctx.addIssue({ code: 'custom', message: 'worksShifts ต้องเป็น yes หรือ no' });
       return z.NEVER;
     })
     .optional(),

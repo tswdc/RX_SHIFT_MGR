@@ -45,7 +45,7 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
     {
       invalidate: SCHEDULE_KEYS,
       success: (result) =>
-        `Assigned ${result.assignments.length} seat${result.assignments.length === 1 ? '' : 's'}`,
+        `จัดเวรแล้ว ${result.assignments.length} ตำแหน่ง`,
       onSuccess: () => {
         setPreview(null);
         onOpenChange(false);
@@ -67,27 +67,27 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Auto-assign shifts"
-      description="Fills open seats so ช่วงเช้า/ช่วงเย็น counts and total workload stay even."
+      title="จัดเวรอัตโนมัติ"
+      description="เติมตำแหน่งว่างเพื่อให้จำนวนเวรช่วงเช้า/ช่วงเย็นและภาระงานรวมใกล้เคียงกัน"
       className="md:max-w-2xl"
       footer={
         preview ? (
           <>
             <Button variant="outline" onClick={() => setPreview(null)}>
-              Back
+              ย้อนกลับ
             </Button>
             <Button
               disabled={confirm.isPending || preview.assignments.length === 0}
               onClick={() => confirm.mutate(undefined)}
             >
               {confirm.isPending
-                ? 'Assigning…'
-                : `Confirm ${preview.assignments.length} assignment${preview.assignments.length === 1 ? '' : 's'}`}
+                ? 'กำลังจัดเวร…'
+                : `ยืนยัน ${preview.assignments.length} รายการ`}
             </Button>
           </>
         ) : (
           <Button disabled={runPreview.isPending} onClick={() => runPreview.mutate(undefined)}>
-            {runPreview.isPending ? 'Calculating…' : 'Preview'}
+            {runPreview.isPending ? 'กำลังคำนวณ…' : 'แสดงตัวอย่าง'}
           </Button>
         )
       }
@@ -95,7 +95,7 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
       {!preview ? (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="From" htmlFor="aa-from">
+            <Field label="ตั้งแต่" htmlFor="aa-from">
               <Input
                 id="aa-from"
                 type="date"
@@ -103,7 +103,7 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
                 onChange={(e) => edit(() => setFrom(e.target.value))}
               />
             </Field>
-            <Field label="To" htmlFor="aa-to">
+            <Field label="ถึง" htmlFor="aa-to">
               <Input
                 id="aa-to"
                 type="date"
@@ -112,7 +112,7 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
               />
             </Field>
           </div>
-          <Field label="Minimum rest between shifts (hours)" htmlFor="aa-rest">
+          <Field label="เวลาพักขั้นต่ำระหว่างเวร (ชั่วโมง)" htmlFor="aa-rest">
             <Input
               id="aa-rest"
               type="number"
@@ -124,13 +124,12 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
             />
           </Field>
           <CheckboxRow
-            label="Email each pharmacist their new shifts"
+            label="ส่งอีเมลแจ้งเภสัชกรแต่ละคนเกี่ยวกับเวรใหม่"
             checked={notify}
             onChange={(e) => setNotify(e.target.checked)}
           />
           <p className="text-sm text-muted-foreground">
-            Existing assignments are kept. Only open seats are filled, never with someone who
-            already has an overlapping shift.
+            คงรายการที่จัดไว้เดิม เติมเฉพาะตำแหน่งว่าง และจะไม่จัดให้ผู้ที่มีเวรซ้อนทับกัน
           </p>
         </div>
       ) : (
@@ -140,7 +139,7 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
               <CheckCircle2 className="mx-auto mb-1 size-5 text-fully-staffed" />
               <div className="text-2xl font-semibold">{preview.assignments.length}</div>
               <div className="text-xs text-muted-foreground">
-                of {preview.seatsConsidered} open seats filled
+                จากตำแหน่งว่าง {preview.seatsConsidered} ตำแหน่งที่เติมได้
               </div>
             </div>
             <div className="rounded-xl border p-3">
@@ -148,20 +147,20 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
               <div className="text-2xl font-semibold">
                 {preview.unfilled.reduce((n, u) => n + u.openSeats, 0)}
               </div>
-              <div className="text-xs text-muted-foreground">seats left open</div>
+              <div className="text-xs text-muted-foreground">ตำแหน่งที่ยังว่าง</div>
             </div>
           </div>
 
           {preview.unfilled.length > 0 && (
             <section>
-              <h3 className="mb-2 text-sm font-semibold">Still understaffed</h3>
+              <h3 className="mb-2 text-sm font-semibold">ยังขาดคน</h3>
               <ul className="flex flex-col gap-1 text-sm">
                 {preview.unfilled.map((u) => (
                   <li key={u.shiftId} className="rounded-lg bg-understaffed/10 px-3 py-2">
                     <span className="font-medium">
                       {formatShiftDate(u.startTime)} · {u.tagName}
                     </span>{' '}
-                    ({u.openSeats} open): {u.reason}
+                    (ว่าง {u.openSeats}): {u.reason}
                   </li>
                 ))}
               </ul>
@@ -169,7 +168,7 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
           )}
 
           <section>
-            <h3 className="mb-2 text-sm font-semibold">Balance after this run</h3>
+            <h3 className="mb-2 text-sm font-semibold">ความสมดุลหลังจัดเวรครั้งนี้</h3>
             {/* Cards on phones, a table on desktop. */}
             <ul className="flex flex-col gap-2 md:hidden">
               {preview.tallies.map((t) => (
@@ -191,13 +190,13 @@ export function AutoAssignSheet({ open, onOpenChange, initialDate }: AutoAssignS
             <table className="hidden w-full text-sm md:table">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
-                  <th className="py-2 font-medium">Pharmacist</th>
+                  <th className="py-2 font-medium">เภสัชกร</th>
                   {tagNames.map((name) => (
                     <th key={name} className="py-2 text-right font-medium">
                       {name}
                     </th>
                   ))}
-                  <th className="py-2 text-right font-medium">Total</th>
+                  <th className="py-2 text-right font-medium">รวม</th>
                 </tr>
               </thead>
               <tbody>

@@ -123,6 +123,10 @@ export function CalendarView({
               ? { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek' }
               : { start: 'prev,next', center: 'title', end: 'today' }
           }
+          todayText="วันนี้"
+          monthText="เดือน"
+          weekTextLong="สัปดาห์"
+          dayText="วัน"
           timeZone={config.timeZone}
           firstDay={1}
           eventDisplay="block"
@@ -154,7 +158,7 @@ export function CalendarView({
                   </span>
                   {shift.assignments.some((a) => a.userId === meId) && (
                     <span className="shrink-0 rounded bg-white px-1 text-lg font-bold text-slate-900">
-                      You
+                      คุณ
                     </span>
                   )}
                 </div>
@@ -167,7 +171,7 @@ export function CalendarView({
                         : 'text-slate-900',
                     )}
                   >
-                    {shift.assignedCount}/{shift.requiredStaffCount} Pharmacists
+                    {shift.assignedCount}/{shift.requiredStaffCount} เภสัชกร
                   </span>
                   {showFirstNames ? (
                     <span className="text-lg leading-5 font-medium break-words">

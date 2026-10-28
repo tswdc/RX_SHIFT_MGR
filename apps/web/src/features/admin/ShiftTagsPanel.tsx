@@ -20,7 +20,7 @@ export function ShiftTagsPanel() {
     <div className="flex flex-col gap-4">
       <div>
         <Button onClick={() => setEditing({ mode: 'create' })}>
-          <Plus /> Add shift tag
+          <Plus /> เพิ่มประเภทเวร
         </Button>
       </div>
       {tags.isPending ? (
@@ -28,8 +28,8 @@ export function ShiftTagsPanel() {
       ) : tags.error ? (
         <ErrorNotice message={errorMessage(tags.error)} />
       ) : tags.data.length === 0 ? (
-        <EmptyState icon={<Tags />} title="No shift tags yet">
-          Add “ช่วงเช้า” and “ช่วงเย็น” to start scheduling.
+        <EmptyState icon={<Tags />} title="ยังไม่มีประเภทเวร">
+          เพิ่ม “ช่วงเช้า” และ “ช่วงเย็น” เพื่อเริ่มจัดตารางเวร
         </EmptyState>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -44,15 +44,13 @@ export function ShiftTagsPanel() {
                 <div className="flex-1">
                   <div className="font-medium">{tag.name}</div>
                   <div className="text-sm text-muted-foreground">
-                    {tag.defaultStartTime}–{tag.defaultEndTime} · {tag.defaultRequiredStaff}{' '}
-                    pharmacist
-                    {tag.defaultRequiredStaff === 1 ? '' : 's'}
+                    {tag.defaultStartTime}–{tag.defaultEndTime} · {tag.defaultRequiredStaff} เภสัชกร
                   </div>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Edit ${tag.name}`}
+                  aria-label={`แก้ไข ${tag.name}`}
                   onClick={() => setEditing({ mode: 'edit', tag })}
                 >
                   <Pencil />
@@ -66,8 +64,8 @@ export function ShiftTagsPanel() {
       <ResponsiveDialog
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
-        title={editing?.mode === 'edit' ? 'Edit shift tag' : 'New shift tag'}
-        description="Defaults are copied into new shifts; existing shifts keep their own times and headcount."
+        title={editing?.mode === 'edit' ? 'แก้ไขประเภทเวร' : 'เพิ่มประเภทเวรใหม่'}
+        description="ค่าเริ่มต้นจะถูกคัดลอกไปยังเวรใหม่ ส่วนเวรที่มีอยู่แล้วจะคงเวลาและจำนวนคนเดิมไว้"
       >
         {editing && (
           <TagForm
@@ -100,16 +98,16 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
         ...form,
         colorCode: form.colorCode.toUpperCase(),
       });
-      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Check the form');
+      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'ตรวจสอบแบบฟอร์ม');
       return tag
         ? api.patch(`/shift-tags/${tag.id}`, parsed.data)
         : api.post('/shift-tags', parsed.data);
     },
-    { invalidate: ['tags', 'shifts'], success: 'Shift tag saved', onSuccess: onDone },
+    { invalidate: ['tags', 'shifts'], success: 'บันทึกประเภทเวรแล้ว', onSuccess: onDone },
   );
   const remove = useApiMutation(() => api.delete(`/shift-tags/${tag?.id ?? ''}`), {
     invalidate: ['tags'],
-    success: 'Shift tag deleted',
+    success: 'ลบประเภทเวรแล้ว',
     onSuccess: onDone,
   });
 
@@ -123,10 +121,10 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
         save.mutate(undefined, { onError: (err) => setError(errorMessage(err)) });
       }}
     >
-      <Field label="Name" htmlFor="t-name">
+      <Field label="ชื่อ" htmlFor="t-name">
         <Input id="t-name" value={form.name} onChange={set('name')} placeholder="ช่วงเช้า" />
       </Field>
-      <Field label="Colour" htmlFor="t-color">
+      <Field label="สี" htmlFor="t-color">
         <div className="flex gap-2">
           <Input
             id="t-color"
@@ -136,7 +134,7 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
             className="w-16 p-1"
           />
           <Input
-            aria-label="Colour hex code"
+            aria-label="รหัสสี (hex)"
             value={form.colorCode}
             onChange={set('colorCode')}
             className="flex-1 font-mono"
@@ -144,7 +142,7 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
         </div>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Default start" htmlFor="t-start">
+        <Field label="เวลาเริ่มต้น" htmlFor="t-start">
           <Input
             id="t-start"
             type="time"
@@ -152,7 +150,7 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
             onChange={set('defaultStartTime')}
           />
         </Field>
-        <Field label="Default end" htmlFor="t-end">
+        <Field label="เวลาสิ้นสุด" htmlFor="t-end">
           <Input
             id="t-end"
             type="time"
@@ -161,7 +159,7 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
           />
         </Field>
       </div>
-      <Field label="Default pharmacists needed" htmlFor="t-staff">
+      <Field label="จำนวนเภสัชกรที่ต้องการ (ค่าเริ่มต้น)" htmlFor="t-staff">
         <Input
           id="t-staff"
           type="number"
@@ -174,7 +172,7 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
       </Field>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <Button type="submit" disabled={save.isPending}>
-        Save
+        บันทึก
       </Button>
       {tag && (
         <Button
@@ -184,7 +182,7 @@ function TagForm({ editing, onDone }: { editing: Editing; onDone: () => void }) 
           disabled={remove.isPending}
           onClick={() => remove.mutate(undefined)}
         >
-          Delete tag (only if no shifts use it)
+          ลบประเภทเวร (เมื่อไม่มีเวรใช้งานเท่านั้น)
         </Button>
       )}
     </form>

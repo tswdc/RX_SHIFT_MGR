@@ -10,21 +10,21 @@ export function SignInPage() {
       <img src="/icons/icon.svg" alt="" className="size-20" />
       <div>
         <h1 className="text-2xl font-semibold">RX Shift Manager</h1>
-        <p className="mt-1 text-muted-foreground">Pharmacy on-duty schedules and shift swaps</p>
+        <p className="mt-1 text-muted-foreground">ตารางเวรเภสัชกรและการแลกเวร</p>
       </div>
       {signInError && (
         <p
           role="alert"
           className="max-w-sm rounded-lg bg-destructive/5 p-3 text-sm break-words text-destructive"
         >
-          Sign-in didn’t complete: {signInError}
+          เข้าสู่ระบบไม่สำเร็จ: {signInError}
         </p>
       )}
       <Button size="lg" className="w-full max-w-xs" onClick={() => void signIn()}>
-        Sign in with Microsoft
+        เข้าสู่ระบบด้วย Microsoft
       </Button>
       <p className="max-w-xs text-xs text-muted-foreground">
-        Use your work account. Only members of the pharmacy roster can sign in.
+        ใช้บัญชีที่ทำงานของคุณ เฉพาะบุคลากรในรายชื่อเภสัชกรเท่านั้นที่เข้าสู่ระบบได้
       </p>
     </main>
   );
@@ -35,10 +35,10 @@ export function AccessDenied({ message }: { message: string }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
       <ShieldAlert className="size-12 text-destructive" />
-      <h1 className="text-xl font-semibold">Can’t open RX Shift Manager</h1>
+      <h1 className="text-xl font-semibold">ไม่สามารถเปิด RX Shift Manager ได้</h1>
       <p className="max-w-sm text-muted-foreground">{message}</p>
       <Button variant="outline" onClick={() => void signOut()}>
-        Sign in with another account
+        เข้าสู่ระบบด้วยบัญชีอื่น
       </Button>
     </main>
   );

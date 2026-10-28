@@ -47,7 +47,7 @@ export function SwapRespondPage() {
   let body: React.ReactNode;
   if (!requestId || !token)
     body = (
-      <ErrorNotice message="This link is incomplete. Open the email again and tap the button." />
+      <ErrorNotice message="ลิงก์ไม่สมบูรณ์ กรุณาเปิดอีเมลอีกครั้งแล้วกดปุ่มในอีเมล" />
     );
   else if (view.isPending) body = <Spinner />;
   else if (view.error) body = <ErrorNotice message={errorMessage(view.error)} />;
@@ -55,11 +55,11 @@ export function SwapRespondPage() {
     body = (
       <Outcome
         ok={respond.data.status === 'ACCEPTED'}
-        title={respond.data.status === 'ACCEPTED' ? 'Swap accepted' : 'Swap declined'}
+        title={respond.data.status === 'ACCEPTED' ? 'ยอมรับการแลกเวรแล้ว' : 'ปฏิเสธการแลกเวรแล้ว'}
         text={
           respond.data.status === 'ACCEPTED'
-            ? 'The shifts have been exchanged and both are now locked. You’ll both get a confirmation email.'
-            : `We’ve let ${respond.data.requester.fullName} know.`
+            ? 'แลกเวรเรียบร้อยแล้วและทั้งสองเวรถูกล็อก ทั้งสองฝ่ายจะได้รับอีเมลยืนยัน'
+            : `แจ้ง ${respond.data.requester.fullName} แล้ว`
         }
       />
     );
@@ -67,8 +67,8 @@ export function SwapRespondPage() {
     body = (
       <Outcome
         info
-        title="Nothing to do"
-        text={view.data.message ?? 'This swap request is no longer open.'}
+        title="ไม่มีรายการที่ต้องดำเนินการ"
+        text={view.data.message ?? 'คำขอแลกเวรนี้ปิดแล้ว'}
       />
     );
   else {
@@ -76,18 +76,18 @@ export function SwapRespondPage() {
     body = (
       <div className="flex flex-col gap-4">
         <p>
-          <strong>{req.requester.fullName}</strong> would like to swap shifts with you.
+          <strong>{req.requester.fullName}</strong> ขอแลกเวรกับคุณ
         </p>
         <div className="flex flex-col gap-2 rounded-xl border p-3 text-sm">
           <div>
-            <div className="text-xs text-muted-foreground">You would take</div>
+            <div className="text-xs text-muted-foreground">คุณจะได้รับ</div>
             <div className="font-medium">
               {req.requester.tagName} ·{' '}
               {formatShiftFull(req.requester.startTime, req.requester.endTime)}
             </div>
           </div>
           <div>
-            <div className="text-xs text-muted-foreground">You would give away</div>
+            <div className="text-xs text-muted-foreground">คุณจะยกให้</div>
             <div className="font-medium">
               {req.target.tagName} · {formatShiftFull(req.target.startTime, req.target.endTime)}
             </div>
@@ -103,7 +103,7 @@ export function SwapRespondPage() {
               respond.mutate('DECLINE');
             }}
           >
-            Decline
+            ปฏิเสธ
           </Button>
           <Button
             variant={decision === 'ACCEPT' ? 'default' : 'outline'}
@@ -113,11 +113,11 @@ export function SwapRespondPage() {
               respond.mutate('ACCEPT');
             }}
           >
-            Accept swap
+            ยอมรับการแลกเวร
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Once accepted, neither shift can be swapped again.
+          เมื่อยอมรับแล้ว ทั้งสองเวรจะแลกซ้ำอีกไม่ได้
         </p>
       </div>
     );
@@ -128,11 +128,11 @@ export function SwapRespondPage() {
       <Card className="w-full max-w-md p-5">
         <div className="mb-4 flex items-center gap-2">
           <img src="/icons/icon.svg" alt="" className="size-8" />
-          <h1 className="text-lg font-semibold">Shift swap request</h1>
+          <h1 className="text-lg font-semibold">คำขอแลกเวร</h1>
         </div>
         {body}
         <Button asChild variant="link" className="mt-4 px-0">
-          <Link to="/my-shifts">Open RX Shift Manager</Link>
+          <Link to="/my-shifts">เปิด RX Shift Manager</Link>
         </Button>
       </Card>
     </main>

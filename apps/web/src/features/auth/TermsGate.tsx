@@ -120,7 +120,7 @@ export function TermsGate() {
         </p>
       </header>
       <section
-        aria-label="Terms of Use and Privacy Notice"
+        aria-label="ข้อกำหนดการใช้งานและประกาศความเป็นส่วนตัว"
         tabIndex={0}
         className="max-h-[60dvh] overflow-y-auto rounded-lg border p-4"
       >

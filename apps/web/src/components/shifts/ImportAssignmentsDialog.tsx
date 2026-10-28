@@ -47,13 +47,13 @@ export function ImportAssignmentsDialog({
         r.errors.length > 0
           ? ''
           : r.dryRun
-            ? `Checked ${r.totalRows} rows: no problems`
-            : `Imported: ${r.assigned} assigned, ${r.alreadyAssigned} already assigned${
-                r.createdShifts > 0 ? `, ${r.createdShifts} shifts created` : ''
+            ? `ตรวจสอบ ${r.totalRows} แถวแล้ว ไม่พบปัญหา`
+            : `นำเข้าแล้ว: จัดเวร ${r.assigned} รายการ, เคยจัดไว้แล้ว ${r.alreadyAssigned} รายการ${
+                r.createdShifts > 0 ? `, สร้างเวรใหม่ ${r.createdShifts} เวร` : ''
               }`,
       onSuccess: (r) => {
         setResult(r);
-        if (r.errors.length > 0) toast.error(`${r.errors.length} row(s) need fixing`);
+        if (r.errors.length > 0) toast.error(`มี ${r.errors.length} แถวที่ต้องแก้ไข`);
       },
     },
   );
@@ -72,21 +72,21 @@ export function ImportAssignmentsDialog({
         if (!next) reset();
         onOpenChange(next);
       }}
-      title="Import assignments"
-      description="CSV or Excel with the columns date (YYYY-MM-DD), shift (the shift name), and email. Add startTime (HH:MM) only if a shift name occurs twice in one day. Shifts must already exist."
+      title="นำเข้าการจัดเวร"
+      description="ไฟล์ CSV หรือ Excel ที่มีคอลัมน์ date (YYYY-MM-DD), shift (ชื่อเวร) และ email เพิ่มคอลัมน์ startTime (HH:MM) เฉพาะเมื่อชื่อเวรเดียวกันปรากฏสองครั้งในวันเดียว เวรต้องมีอยู่ในระบบแล้ว"
       footer={
         ready ? (
           <Button disabled={upload.isPending} onClick={() => upload.mutate({ dryRun: false })}>
             {result.createdShifts > 0 &&
-              `Create ${result.createdShifts} ${result.createdShifts === 1 ? 'shift' : 'shifts'} and `}
-            Assign {result.assigned} {result.assigned === 1 ? 'person' : 'people'}
+              `สร้าง ${result.createdShifts} เวรและ`}
+            จัดเวรให้ {result.assigned} คน
           </Button>
         ) : (
           <Button
             disabled={!file || upload.isPending}
             onClick={() => upload.mutate({ dryRun: dryRunFirst })}
           >
-            {upload.isPending ? 'Uploading…' : dryRunFirst ? 'Check file' : 'Import'}
+            {upload.isPending ? 'กำลังอัปโหลด…' : dryRunFirst ? 'ตรวจสอบไฟล์' : 'นำเข้า'}
           </Button>
         )
       }
@@ -102,9 +102,9 @@ export function ImportAssignmentsDialog({
             ).catch((e: unknown) => toast.error(errorMessage(e)))
           }
         >
-          <Download /> Download the template
+          <Download /> ดาวน์โหลดไฟล์แม่แบบ
         </Button>
-        <Field label="File" htmlFor="import-assignments-file">
+        <Field label="ไฟล์" htmlFor="import-assignments-file">
           <Input
             id="import-assignments-file"
             type="file"
@@ -118,12 +118,12 @@ export function ImportAssignmentsDialog({
           />
         </Field>
         <CheckboxRow
-          label="Check the file before importing (dry run)"
+          label="ตรวจสอบไฟล์ก่อนนำเข้า (ทดลองรัน)"
           checked={dryRunFirst}
           onChange={(e) => setDryRunFirst(e.target.checked)}
         />
         <CheckboxRow
-          label="Email people about their new shifts"
+          label="ส่งอีเมลแจ้งผู้ที่ได้รับเวรใหม่"
           checked={notify}
           onChange={(e) => setNotify(e.target.checked)}
         />
@@ -132,24 +132,22 @@ export function ImportAssignmentsDialog({
           <div className="flex flex-col gap-2 rounded-xl border p-3 text-sm">
             <p className="font-medium">
               {result.errors.length > 0
-                ? 'Nothing imported'
+                ? 'ไม่มีการนำเข้า'
                 : result.dryRun
-                  ? 'Dry run: nothing saved yet'
-                  : 'Import complete'}{' '}
-              · {result.totalRows} rows
+                  ? 'ทดลองรัน: ยังไม่ได้บันทึกข้อมูล'
+                  : 'นำเข้าเสร็จสิ้น'}{' '}
+              · {result.totalRows} แถว
             </p>
             {result.errors.length === 0 && (
               <p>
-                {result.assigned} new, {result.alreadyAssigned} already assigned
-                {result.createdShifts > 0 && `, ${result.createdShifts} shifts will be created`}
+                ใหม่ {result.assigned} รายการ, เคยจัดไว้แล้ว {result.alreadyAssigned} รายการ
+                {result.createdShifts > 0 && `, จะสร้างเวรใหม่ ${result.createdShifts} เวร`}
               </p>
             )}
             {result.missingShifts.length > 0 && (
               <div className="flex flex-col gap-2 rounded-lg bg-amber-500/10 p-2">
                 <p className="font-medium">
-                  {result.missingShifts.length} shift
-                  {result.missingShifts.length === 1 ? '' : 's'} in the file{' '}
-                  {result.missingShifts.length === 1 ? 'does' : 'do'} not exist yet
+                  มี {result.missingShifts.length} เวรในไฟล์ที่ยังไม่มีในระบบ
                 </p>
                 <ul className="flex max-h-32 flex-col gap-0.5 overflow-y-auto">
                   {result.missingShifts.map((slot) => (
@@ -159,7 +157,7 @@ export function ImportAssignmentsDialog({
                   ))}
                 </ul>
                 <p className="text-xs text-muted-foreground">
-                  New shifts use the shift type&apos;s default hours and number of staff.
+                  เวรใหม่จะใช้เวลาและจำนวนบุคลากรเริ่มต้นของประเภทเวรนั้น
                 </p>
                 <Button
                   variant="outline"
@@ -169,7 +167,7 @@ export function ImportAssignmentsDialog({
                     upload.mutate({ dryRun: true, create: true });
                   }}
                 >
-                  Create missing shifts and check again
+                  สร้างเวรที่ขาดและตรวจสอบอีกครั้ง
                 </Button>
               </div>
             )}
@@ -180,7 +178,7 @@ export function ImportAssignmentsDialog({
                     key={err.row}
                     className="rounded-lg bg-destructive/5 px-2 py-1 text-destructive"
                   >
-                    Row {err.row}
+                    แถว {err.row}
                     {err.email ? ` (${err.email})` : ''}: {err.messages.join('; ')}
                   </li>
                 ))}

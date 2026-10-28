@@ -43,7 +43,7 @@ let pendingToken: Promise<string> | null = null;
 
 async function acquireMsalToken(): Promise<string> {
   const account = msalInstance.getActiveAccount() ?? msalInstance.getAllAccounts()[0];
-  if (!account) throw new Error('Not signed in');
+  if (!account) throw new Error('ยังไม่ได้เข้าสู่ระบบ');
   const request = { scopes: [config.apiScope], extraScopesToConsent: consentScopes, account };
   try {
     const result = await msalInstance.acquireTokenSilent(request);
@@ -54,7 +54,7 @@ async function acquireMsalToken(): Promise<string> {
     const last = Number(sessionStorage.getItem(TOKEN_REDIRECT_KEY) ?? 0);
     if (Date.now() - last < TOKEN_REDIRECT_COOLDOWN_MS) {
       throw new Error(
-        'Microsoft did not issue an access token for RX Shift Manager. Ask your administrator to grant consent for the access_as_user permission.',
+        'Microsoft ไม่ได้ออกโทเคนเข้าถึงสำหรับ RX Shift Manager กรุณาแจ้งผู้ดูแลระบบให้อนุญาตสิทธิ์ access_as_user',
         { cause: error },
       );
     }
@@ -76,7 +76,7 @@ const E2E_EMAIL_KEY = 'e2e-email';
 
 async function fakeToken(): Promise<string> {
   const email = localStorage.getItem(E2E_EMAIL_KEY);
-  if (!email) throw new Error('Not signed in');
+  if (!email) throw new Error('ยังไม่ได้เข้าสู่ระบบ');
   return `test|oid-${email}|${email}|`;
 }
 

@@ -28,10 +28,10 @@ export function SwapDrawer({
     <ResponsiveDialog
       open={assignment !== null}
       onOpenChange={(open) => !open && onClose()}
-      title="Swap shift"
+      title="แลกเวร"
       description={
         assignment
-          ? `Your ${assignment.shift.tag.name}, ${formatShiftFull(assignment.shift.startTime, assignment.shift.endTime)}`
+          ? `เวร${assignment.shift.tag.name}ของคุณ ${formatShiftFull(assignment.shift.startTime, assignment.shift.endTime)}`
           : undefined
       }
     >
@@ -53,7 +53,7 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
       }),
     {
       invalidate: SCHEDULE_KEYS,
-      success: (_) => `Swap request sent to ${chosen?.fullName ?? 'your co-worker'}`,
+      success: (_) => `ส่งคำขอแลกเวรถึง ${chosen?.fullName ?? 'เพื่อนร่วมงาน'} แล้ว`,
       onSuccess: onDone,
     },
   );
@@ -62,14 +62,14 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
     return (
       <div className="flex flex-col items-start gap-3">
         <SwapLockedBadge />
-        <p className="text-sm">{SWAP_LOCKED_MESSAGE}.</p>
+        <p className="text-sm">{SWAP_LOCKED_MESSAGE}</p>
       </div>
     );
   }
   if (!assignment.canSwap)
     return (
       <ErrorNotice
-        message={assignment.swapBlockedReason ?? 'This shift cannot be swapped right now.'}
+        message={assignment.swapBlockedReason ?? 'ไม่สามารถแลกเวรนี้ได้ในขณะนี้'}
       />
     );
   if (options.isPending) return <Spinner />;
@@ -87,25 +87,24 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
       <div className="flex flex-col gap-4">
         <div className="rounded-xl border p-3 text-sm">
           <p>
-            You give <strong>{assignment.shift.tag.name}</strong> on{' '}
-            {formatShiftFull(assignment.shift.startTime, assignment.shift.endTime)} to{' '}
-            <strong>{chosen.fullName}</strong>,
+            คุณยกเวร <strong>{assignment.shift.tag.name}</strong> วันที่{' '}
+            {formatShiftFull(assignment.shift.startTime, assignment.shift.endTime)} ให้{' '}
+            <strong>{chosen.fullName}</strong>
           </p>
           <p className="mt-2">
-            and take their <strong>{chosen.tagName}</strong> on{' '}
-            {formatShiftFull(chosen.startTime, chosen.endTime)}.
+            และรับเวร <strong>{chosen.tagName}</strong> ของเขาวันที่{' '}
+            {formatShiftFull(chosen.startTime, chosen.endTime)}
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          {chosen.fullName} gets an email to accept or decline. Once accepted, both shifts are
-          locked and can’t be swapped again.
+          {chosen.fullName} จะได้รับอีเมลเพื่อยอมรับหรือปฏิเสธ เมื่อยอมรับแล้วทั้งสองเวรจะถูกล็อกและแลกซ้ำอีกไม่ได้
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => setChosen(null)}>
-            Back
+            ย้อนกลับ
           </Button>
           <Button disabled={request.isPending} onClick={() => request.mutate(chosen)}>
-            {request.isPending ? 'Sending…' : 'Send request'}
+            {request.isPending ? 'กำลังส่ง…' : 'ส่งคำขอ'}
           </Button>
         </div>
       </div>
@@ -121,8 +120,8 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
             aria-hidden
           />
           <Input
-            aria-label="Search co-workers or shift tags"
-            placeholder="Search name or shift"
+            aria-label="ค้นหาเพื่อนร่วมงานหรือประเภทเวร"
+            placeholder="ค้นหาชื่อหรือเวร"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -130,9 +129,8 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
         </div>
       )}
       {list.length === 0 ? (
-        <EmptyState icon={<ArrowLeftRight />} title="No shifts available to swap">
-          Co-worker shifts that are locked, already pending, within 24 hours or overlapping yours
-          aren’t listed.
+        <EmptyState icon={<ArrowLeftRight />} title="ไม่มีเวรที่แลกได้">
+          เวรของเพื่อนร่วมงานที่ถูกล็อก อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง หรือเวลาซ้อนทับกับเวรของคุณ จะไม่แสดงในรายการ
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">

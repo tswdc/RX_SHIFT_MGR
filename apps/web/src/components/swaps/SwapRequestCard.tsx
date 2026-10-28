@@ -11,11 +11,11 @@ const STATUS_BADGE: Record<
   SwapStatus,
   { label: string; variant: 'warning' | 'full' | 'destructive' | 'outline' }
 > = {
-  PENDING: { label: 'Pending', variant: 'warning' },
-  ACCEPTED: { label: 'Accepted', variant: 'full' },
-  DECLINED: { label: 'Declined', variant: 'destructive' },
-  CANCELLED: { label: 'Cancelled', variant: 'outline' },
-  EXPIRED: { label: 'Expired', variant: 'outline' },
+  PENDING: { label: 'รอตอบรับ', variant: 'warning' },
+  ACCEPTED: { label: 'ยอมรับแล้ว', variant: 'full' },
+  DECLINED: { label: 'ปฏิเสธแล้ว', variant: 'destructive' },
+  CANCELLED: { label: 'ยกเลิกแล้ว', variant: 'outline' },
+  EXPIRED: { label: 'หมดอายุ', variant: 'outline' },
 };
 
 function SwapStatusBadge({ status }: { status: SwapStatus }) {
@@ -36,7 +36,7 @@ function Side({ label, side }: { label: string; side: SwapSideDto }) {
         <div className="font-medium">
           {side.tagName} · {formatShiftFull(side.startTime, side.endTime)}
         </div>
-        <div className="text-sm text-muted-foreground">{side.fullName}’s shift</div>
+        <div className="text-sm text-muted-foreground">เวรของ {side.fullName}</div>
       </div>
     </div>
   );
@@ -63,10 +63,10 @@ export function SwapRequestCard({
       invalidate: SCHEDULE_KEYS,
       success: (result) =>
         result.status === 'ACCEPTED'
-          ? 'Swap accepted. Both shifts are now locked.'
+          ? 'ยอมรับการแลกเวรแล้ว ทั้งสองเวรถูกล็อกแล้ว'
           : result.status === 'DECLINED'
-            ? 'Swap declined'
-            : 'Swap request cancelled',
+            ? 'ปฏิเสธการแลกเวรแล้ว'
+            : 'ยกเลิกคำขอแลกเวรแล้ว',
     },
   );
 
@@ -75,20 +75,20 @@ export function SwapRequestCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold">
           {received
-            ? `${swap.requester.fullName} wants to swap with you`
-            : `You asked ${swap.target.fullName}`}
+            ? `${swap.requester.fullName} ขอแลกเวรกับคุณ`
+            : `คุณขอแลกเวรกับ ${swap.target.fullName}`}
         </span>
         <SwapStatusBadge status={swap.status} />
       </div>
 
-      <Side label={received ? 'You would take' : 'You give away'} side={swap.requester} />
+      <Side label={received ? 'คุณจะได้รับ' : 'คุณจะยกให้'} side={swap.requester} />
       <ArrowDown className="ml-0.5 size-4 text-muted-foreground" aria-hidden />
-      <Side label={received ? 'You would give away' : 'You would take'} side={swap.target} />
+      <Side label={received ? 'คุณจะยกให้' : 'คุณจะได้รับ'} side={swap.target} />
 
       <p className="text-xs text-muted-foreground">
         {pending
-          ? `Must be answered by ${format(parseISO(swap.expiresAt), 'EEE d MMM, HH:mm')}`
-          : `Sent ${format(parseISO(swap.createdAt), 'd MMM, HH:mm')}`}
+          ? `ต้องตอบภายใน ${format(parseISO(swap.expiresAt), 'EEE d MMM, HH:mm')}`
+          : `ส่งเมื่อ ${format(parseISO(swap.createdAt), 'd MMM, HH:mm')}`}
       </p>
 
       {pending &&
@@ -99,10 +99,10 @@ export function SwapRequestCard({
               disabled={act.isPending}
               onClick={() => act.mutate('decline')}
             >
-              Decline
+              ปฏิเสธ
             </Button>
             <Button disabled={act.isPending} onClick={() => act.mutate('accept')}>
-              Accept
+              ยอมรับ
             </Button>
           </div>
         ) : (
@@ -112,7 +112,7 @@ export function SwapRequestCard({
             disabled={act.isPending}
             onClick={() => act.mutate('cancel')}
           >
-            Cancel request
+            ยกเลิกคำขอ
           </Button>
         ))}
     </Card>

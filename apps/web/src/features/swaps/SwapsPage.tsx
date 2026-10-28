@@ -8,9 +8,9 @@ import { useMe, useSwaps } from '@/lib/queries';
 type Tab = 'received' | 'sent' | 'history';
 
 const EMPTY: Record<Tab, string> = {
-  received: 'No requests waiting for your answer',
-  sent: 'You have no pending requests',
-  history: 'No past swap requests',
+  received: 'ไม่มีคำขอที่รอการตอบกลับจากคุณ',
+  sent: 'คุณไม่มีคำขอที่รอดำเนินการ',
+  history: 'ไม่มีประวัติคำขอแลกเวร',
 };
 
 export function SwapsPage() {
@@ -29,21 +29,21 @@ export function SwapsPage() {
   return (
     <div>
       <PageHeader
-        title="Swaps"
-        description="Each shift can be swapped once. Requests close 24 hours before the shift."
+        title="แลกเวร"
+        description="แต่ละเวรแลกได้หนึ่งครั้ง และปิดรับคำขอ 24 ชั่วโมงก่อนเริ่มเวร"
       />
       <div className="mb-4">
         <Segmented
-          label="Swap requests"
+          label="คำขอแลกเวร"
           value={tab}
           onChange={setTab}
           options={[
             {
               value: 'received',
-              label: `Received${lists.received.length ? ` (${lists.received.length})` : ''}`,
+              label: `ที่ได้รับ${lists.received.length ? ` (${lists.received.length})` : ''}`,
             },
-            { value: 'sent', label: `Sent${lists.sent.length ? ` (${lists.sent.length})` : ''}` },
-            { value: 'history', label: 'History' },
+            { value: 'sent', label: `ที่ส่ง${lists.sent.length ? ` (${lists.sent.length})` : ''}` },
+            { value: 'history', label: 'ประวัติ' },
           ]}
         />
       </div>

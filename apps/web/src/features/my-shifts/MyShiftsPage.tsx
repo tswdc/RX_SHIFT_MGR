@@ -37,11 +37,11 @@ export function MyShiftsPage() {
   return (
     <div>
       <PageHeader
-        title="My Shifts"
-        description="Your upcoming duty shifts"
+        title="เวรของฉัน"
+        description="เวรที่กำลังจะมาถึงของคุณ"
         actions={
           <Button variant="outline" onClick={() => setMySwapsOpen(true)}>
-            <Send /> My swaps
+            <Send /> คำขอแลกเวรของฉัน
             {sentPending.length > 0 && <Badge variant="warning">{sentPending.length}</Badge>}
           </Button>
         }
@@ -52,25 +52,25 @@ export function MyShiftsPage() {
       ) : assignments.error ? (
         <ErrorNotice message={errorMessage(assignments.error)} />
       ) : assignments.data.length === 0 ? (
-        <EmptyState icon={<CalendarCheck />} title="No upcoming shifts">
-          New assignments will appear here and arrive by email.
+        <EmptyState icon={<CalendarCheck />} title="ไม่มีเวรที่กำลังจะมาถึง">
+          เวรที่ได้รับมอบหมายใหม่จะแสดงที่นี่และส่งถึงคุณทางอีเมล
         </EmptyState>
       ) : (
         <>
-          <div className="mb-4 inline-flex rounded-md border p-0.5" role="group" aria-label="View">
+          <div className="mb-4 inline-flex rounded-md border p-0.5" role="group" aria-label="มุมมอง">
             <Button
               size="sm"
               variant={view === 'list' ? 'default' : 'ghost'}
               onClick={() => setView('list')}
             >
-              <List /> List
+              <List /> รายการ
             </Button>
             <Button
               size="sm"
               variant={view === 'calendar' ? 'default' : 'ghost'}
               onClick={() => setView('calendar')}
             >
-              <CalendarDays /> Calendar
+              <CalendarDays /> ปฏิทิน
             </Button>
           </div>
 
@@ -87,7 +87,7 @@ export function MyShiftsPage() {
               assignments={assignments.data}
               renderDay={(_day, items) =>
                 items.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No shifts on this day.</p>
+                  <p className="text-sm text-muted-foreground">ไม่มีเวรในวันนี้</p>
                 ) : (
                   <ul className="grid gap-3 md:grid-cols-2">
                     {items.map((a) => (
@@ -108,11 +108,11 @@ export function MyShiftsPage() {
       <ResponsiveDialog
         open={mySwapsOpen}
         onOpenChange={setMySwapsOpen}
-        title="My swap requests"
-        description="Requests you sent that are waiting for an answer"
+        title="คำขอแลกเวรของฉัน"
+        description="คำขอที่คุณส่งไปและกำลังรอการตอบกลับ"
       >
         {sentPending.length === 0 ? (
-          <EmptyState icon={<ArrowLeftRight />} title="No pending requests" />
+          <EmptyState icon={<ArrowLeftRight />} title="ไม่มีคำขอที่รอดำเนินการ" />
         ) : (
           <div className="flex flex-col gap-3">
             {sentPending.map((s) => (
@@ -154,7 +154,7 @@ function AssignmentCard({
         <div className="flex items-center gap-2 text-sm">
           <AvatarStack people={shift.coworkers.map((c) => ({ id: c.userId, name: c.fullName }))} />
           <span className="text-muted-foreground">
-            With {shift.coworkers.map((c) => c.fullName).join(', ')}
+            ร่วมกับ {shift.coworkers.map((c) => c.fullName).join(', ')}
           </span>
         </div>
       )}
@@ -167,18 +167,18 @@ function AssignmentCard({
               variant="outline"
               disabled
               className="ml-auto"
-              title="Shifts that have already been swapped once cannot be swapped again"
+              title="เวรที่แลกไปแล้วหนึ่งครั้งไม่สามารถแลกซ้ำได้"
             >
-              <ArrowLeftRight /> Swap
+              <ArrowLeftRight /> แลกเวร
             </Button>
           </>
         ) : assignment.pendingSwapRequestId ? (
           <Badge variant="warning">
-            <Clock className="size-3" aria-hidden /> Swap pending
+            <Clock className="size-3" aria-hidden /> รอการแลกเวร
           </Badge>
         ) : assignment.canSwap ? (
           <Button variant="outline" className="ml-auto" onClick={onSwap}>
-            <ArrowLeftRight /> Swap
+            <ArrowLeftRight /> แลกเวร
           </Button>
         ) : (
           <span className="text-xs text-muted-foreground">{assignment.swapBlockedReason}</span>
