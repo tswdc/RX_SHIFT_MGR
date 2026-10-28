@@ -1,8 +1,9 @@
 import type { ShiftDto } from '@rx/shared';
-import { CalendarDays, LayoutGrid, List, Plus, Upload, Wand2 } from 'lucide-react';
+import { CalendarDays, FileDown, LayoutGrid, List, Plus, Upload, Wand2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
-import { AgendaView } from '@/components/calendar/AgendaView';
+import { UpcomingList } from '@/components/calendar/UpcomingList';
 import { AutoAssignSheet } from '@/components/shifts/AutoAssignSheet';
+import { ExportPdfDialog } from '@/components/shifts/ExportPdfDialog';
 import { ImportAssignmentsDialog } from '@/components/shifts/ImportAssignmentsDialog';
 import { ShiftDetailsSheet } from '@/components/shifts/ShiftDetailsSheet';
 import { ShiftFormSheet, type ShiftFormTarget } from '@/components/shifts/ShiftFormSheet';
@@ -14,6 +15,7 @@ import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { errorMessage } from '@/lib/api';
 import {
   addDays,
+  addMonths,
   fromLocalDate,
   monthEnd,
   monthStart,
@@ -50,13 +52,15 @@ export function SchedulePage() {
   const [userId, setUserId] = useState('');
   const [mine, setMine] = useState(false);
   const [understaffed, setUnderstaffed] = useState(false);
+  const [showFirstNames, setShowFirstNames] = useState(false);
 
   const [selected, setSelected] = useState<ShiftDto | null>(null);
   const [formTarget, setFormTarget] = useState<ShiftFormTarget | null>(null);
   const [autoAssignOpen, setAutoAssignOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
-  // The list loads the selected week; the grid the selected week or month; the calendar what it shows.
+  // The list loads today through the next 12 months; the grid the selected week or month; the calendar what it shows.
   const range =
     activeView === 'calendar' && calendarRange
       ? calendarRange
@@ -65,10 +69,12 @@ export function SchedulePage() {
             from: toLocalDate(monthStart(selectedDay)),
             to: toLocalDate(monthEnd(selectedDay)),
           }
-        : {
-            from: toLocalDate(weekStart(selectedDay)),
-            to: toLocalDate(addDays(weekStart(selectedDay), 6)),
-          };
+        : activeView === 'list'
+          ? { from: toLocalDate(now()), to: toLocalDate(addMonths(now(), 12)) }
+          : {
+              from: toLocalDate(weekStart(selectedDay)),
+              to: toLocalDate(addDays(weekStart(selectedDay), 6)),
+            };
 
   const shifts = useShifts({
     ...range,
@@ -88,21 +94,26 @@ export function SchedulePage() {
       <PageHeader
         title="Schedule"
         actions={
-          isAdmin && (
-            <>
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload /> Import
-              </Button>
-              <Button variant="outline" onClick={() => setAutoAssignOpen(true)}>
-                <Wand2 /> Auto-assign
-              </Button>
-              <Button
-                onClick={() => setFormTarget({ mode: 'create', date: toLocalDate(selectedDay) })}
-              >
-                <Plus /> New shift
-              </Button>
-            </>
-          )
+          <>
+            <Button variant="outline" onClick={() => setExportOpen(true)}>
+              <FileDown /> Export PDF
+            </Button>
+            {isAdmin && (
+              <>
+                <Button variant="outline" onClick={() => setImportOpen(true)}>
+                  <Upload /> Import
+                </Button>
+                <Button variant="outline" onClick={() => setAutoAssignOpen(true)}>
+                  <Wand2 /> Auto-assign
+                </Button>
+                <Button
+                  onClick={() => setFormTarget({ mode: 'create', date: toLocalDate(selectedDay) })}
+                >
+                  <Plus /> New shift
+                </Button>
+              </>
+            )}
+          </>
         }
       />
 
@@ -162,6 +173,13 @@ export function SchedulePage() {
             checked={understaffed}
             onChange={(e) => setUnderstaffed(e.target.checked)}
           />
+          {activeView === 'calendar' && (
+            <CheckboxRow
+              label="Show first names"
+              checked={showFirstNames}
+              onChange={(e) => setShowFirstNames(e.target.checked)}
+            />
+          )}
         </div>
       </div>
 
@@ -177,6 +195,7 @@ export function SchedulePage() {
               setCalendarRange({ from: start, to: toLocalDate(addDays(fromLocalDate(end), -1)) })
             }
             onDateClick={isAdmin ? (date) => setFormTarget({ mode: 'create', date }) : undefined}
+            showFirstNames={showFirstNames}
           />
         </Suspense>
       ) : activeView === 'grid' ? (
@@ -198,14 +217,7 @@ export function SchedulePage() {
       ) : shifts.isPending ? (
         <Spinner />
       ) : (
-        <AgendaView
-          shifts={shifts.data ?? []}
-          selectedDay={selectedDay}
-          onSelectDay={setSelectedDay}
-          meId={me?.id}
-          onSelectShift={setSelected}
-          singleDay={!isDesktop}
-        />
+        <UpcomingList shifts={shifts.data ?? []} meId={me?.id} onSelectShift={setSelected} />
       )}
 
       <ShiftDetailsSheet
@@ -217,6 +229,7 @@ export function SchedulePage() {
           setFormTarget({ mode: 'edit', shift });
         }}
       />
+      <ExportPdfDialog open={exportOpen} onOpenChange={setExportOpen} />
       {isAdmin && (
         <>
           <ShiftFormSheet target={formTarget} onClose={() => setFormTarget(null)} />

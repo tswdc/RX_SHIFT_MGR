@@ -92,9 +92,11 @@ shiftsRouter.get('/assignments/import/template', requireAdmin, (_req, res) => {
 
 /** multipart/form-data with a `file` field (.csv, .xlsx or .xls). `?dryRun=true` validates only. */
 shiftsRouter.post('/assignments/import', requireAdmin, upload.single('file'), async (req, res) => {
-  const { dryRun, notify } = parseInput(importAssignmentsQuerySchema, req.query);
+  const { dryRun, notify, createMissing } = parseInput(importAssignmentsQuerySchema, req.query);
   if (!req.file) throw badRequest('Attach the assignments file in a form field named "file"');
-  res.json(await importAssignments(req.file.buffer, req.file.originalname, dryRun, notify));
+  res.json(
+    await importAssignments(req.file.buffer, req.file.originalname, dryRun, notify, createMissing),
+  );
 });
 
 /** Manually put a pharmacist on a shift. `?notify=false` skips the email. */
