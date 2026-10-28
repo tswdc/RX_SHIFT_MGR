@@ -210,10 +210,10 @@ export function assignmentsEmail(args: { recipient: Person; shifts: ShiftInfo[] 
     `คุณมีเวรร้านยา ${count} ครั้ง`,
     {
       preheader: `คุณมีเวรร้านยา ${count}  ครั้ง`,
-      heading: 'คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ ',
+      heading: 'คุณมีเวรร้านยาที่ได้รับการจัดสรร ',
       paragraphs: [
         `เรียน ${args.recipient.fullName},`,
-        `คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ดังนี้:`,
+        `คุณมีเวรร้านยาที่ได้รับการจัดสรรดังนี้:`,
       ],
       details: args.shifts
         .slice()
