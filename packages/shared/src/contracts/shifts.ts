@@ -114,7 +114,7 @@ export const updateSeriesSchema = z
 
 export const deleteSeriesQuerySchema = z.object({ fromDate: localDateSchema.optional() });
 
-export const listShiftsQuerySchema = dateRangeSchema(62).and(
+export const listShiftsQuerySchema = dateRangeSchema(366).and(
   z.object({
     tagId: z.uuid().optional(),
     userId: z.uuid().optional(),

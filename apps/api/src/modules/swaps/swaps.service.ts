@@ -819,11 +819,11 @@ export async function listSwapOptions(
 export async function listMyAssignments(
   userId: string,
   from: Date,
-  to: Date,
+  to?: Date,
 ): Promise<MyAssignmentDto[]> {
   const now = new Date();
   const assignments = await prisma.shiftAssignment.findMany({
-    where: { userId, shift: { startTime: { gte: from, lt: to } } },
+    where: { userId, shift: { startTime: { gte: from, ...(to && { lt: to }) } } },
     include: {
       shift: {
         include: {

@@ -150,7 +150,7 @@ describe('listing shifts', () => {
   it('requires a bounded date range', async () => {
     const res = await api()
       .get('/api/shifts')
-      .query({ from: '2030-01-01', to: '2030-06-01' })
+      .query({ from: '2030-01-01', to: '2031-06-01' })
       .set('Authorization', alice.auth);
     expect(res.status).toBe(400);
   });
