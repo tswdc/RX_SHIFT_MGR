@@ -45,24 +45,24 @@ export function swapRequestEmail(args: {
   return message(
     'SWAP_REQUEST',
     args.target,
-    `Shift swap request from ${args.requester.fullName}`,
+    `แจ้งขอแลกเวรร้านยาจาก ${args.requester.fullName}`,
     {
-      preheader: `${args.requester.fullName} would like to swap shifts with you.`,
+      preheader: `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ.`,
       heading: 'Shift swap request',
       paragraphs: [
-        `Hi ${args.target.fullName},`,
-        `${args.requester.fullName} would like to swap shifts with you. If you agree, you take their shift and they take yours. Each shift can only be swapped once.`,
+        `เรียน ${args.target.fullName},`,
+        `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ สามารถแลกเปลี่ยนได้เพียงครั้งเดียวเท่านั้น`,
       ],
       details: [
-        ['You would take', describe(args.requesterShift)],
-        ['You would give up', describe(args.targetShift)],
-        ['Respond by', formatInstant(args.expiresAt)],
+        ['คุณจะต้องไปปฏิบัติงาน', describe(args.requesterShift)],
+        ['ผู้ร้องขอจะไปปฏิบัติงาน', describe(args.targetShift)],
+        ['ตอบรับโดย', formatInstant(args.expiresAt)],
       ],
       buttons: [
-        { label: 'Agree to swap', url: link('accept') },
-        { label: 'Decline', url: link('decline'), variant: 'secondary' },
+        { label: 'ยอมรับ', url: link('accept') },
+        { label: 'ปฏิเสธ', url: link('decline'), variant: 'secondary' },
       ],
-      footnote: 'You will be asked to confirm before anything changes.',
+      footnote: 'คุณจะถูกขอให้ยืนยันก่อนที่จะมีการเปลี่ยนแปลงใดๆ เกิดขึ้น',
     },
   );
 }
@@ -84,23 +84,23 @@ export function swapCancelledEmail(args: {
   return message(
     'SWAP_CANCELLED',
     args.recipient,
-    `Swap request with ${other.fullName} cancelled`,
+    `ยกเลิกการแลกเวรร้านยาจาก ${other.fullName}`,
     {
-      preheader: 'A shift swap request was cancelled.',
-      heading: 'Swap request cancelled',
+      preheader: 'ยกเลิกการแลกเวรร้านยา',
+      heading: 'คำขอการแลกเวรร้านยาถูกยกเลิก',
       paragraphs: [
-        `Hi ${args.recipient.fullName},`,
+        `เรียน ${args.recipient.fullName},`,
         args.reason ??
-          `${args.requester.fullName} cancelled their swap request. Your schedule has not changed.`,
+          `${args.requester.fullName} ยกเลิกคำขอการแลกเวรร้านยา คุณไม่ต้องดำเนินการใด ๆ`,
       ],
       details: [
-        ['Your shift', describe(isRequester ? args.requesterShift : args.targetShift)],
+        ['เวรร้านยา ', describe(isRequester ? args.requesterShift : args.targetShift)],
         [
-          `${other.fullName}'s shift`,
+          `${other.fullName}`,
           describe(isRequester ? args.targetShift : args.requesterShift),
         ],
       ],
-      buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+      buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
     },
   );
 }
@@ -112,18 +112,18 @@ export function swapAcceptedEmail(args: {
   newShift: ShiftInfo;
   oldShift: ShiftInfo;
 }): EmailMessage {
-  return message('SWAP_RESPONSE', args.recipient, 'Shift swap confirmed', {
-    preheader: `Your swap with ${args.other.fullName} is confirmed.`,
-    heading: 'Shift swap confirmed',
+  return message('SWAP_RESPONSE', args.recipient, 'ยืนยันการแลกเวรร้านยา', {
+    preheader: `การแลกเวรร้านยากับ ${args.other.fullName} ได้รับการยืนยัน`,
+    heading: 'การแลกเวรร้านยาได้รับการยืนยัน',
     paragraphs: [
-      `Hi ${args.recipient.fullName},`,
-      `Your swap with ${args.other.fullName} is confirmed. These shifts are now locked and cannot be swapped again.`,
+      `เรียน ${args.recipient.fullName},`,
+      `การแลกเวรร้านยากับ ${args.other.fullName} ได้รับการยืนยัน ระบบได้ล๊อคการแลกเวร คุณไม่สามารถแลกเวรได้อีก ยกเว้นจะยกเลิกการแลกเวรครั้งนี้ก่อน`,
     ],
     details: [
-      ['Your new shift', describe(args.newShift)],
-      ['No longer yours', describe(args.oldShift)],
+      ['วันเวลาปฏิบัติการใหม่', describe(args.newShift)],
+      ['วันเวลาปฏิบัติการที่แลกไป', describe(args.oldShift)],
     ],
-    buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+    buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
   });
 }
 
@@ -137,19 +137,19 @@ export function swapDeclinedEmail(args: {
   return message(
     'SWAP_RESPONSE',
     args.requester,
-    `${args.target.fullName} declined your swap request`,
+    `${args.target.fullName} ปฏิเสธคำขอแลกเวรร้านยา`,
     {
-      preheader: 'Your shift swap request was declined.',
-      heading: 'Swap request declined',
+      preheader: 'คำขอแลกเวรร้านยาถูกปฏิเสธ',
+      heading: 'การเวรร้านยาถูกปฏิเสธ',
       paragraphs: [
-        `Hi ${args.requester.fullName},`,
-        `${args.target.fullName} declined your swap request. You keep your shift, and you can still offer it to someone else.`,
+        `เรียน ${args.requester.fullName},`,
+        `${args.target.fullName} ปฏิเสธคำขอแลกเวรร้านยา คุณยังสามารถแลกเวลาปฏิบัติการกับคนอื่น ๆ ได้`,
       ],
       details: [
-        ['Your shift', describe(args.requesterShift)],
-        ['Requested shift', describe(args.targetShift)],
+        ['เวลาปฏิบัติการของคุณ', describe(args.requesterShift)],
+        ['เวลาปฏิบัติการที่คุณต้องการแลก', describe(args.targetShift)],
       ],
-      buttons: [{ label: 'Find another swap', url: appUrl('/swaps') }],
+      buttons: [{ label: 'ค้นหาการแลกเวรร้านยาใหม่', url: appUrl('/swaps') }],
     },
   );
 }
@@ -160,15 +160,15 @@ export function swapExpiredEmail(args: {
   target: Person;
   requesterShift: ShiftInfo;
 }): EmailMessage {
-  return message('SWAP_RESPONSE', args.requester, 'Your swap request expired', {
-    preheader: 'Your shift swap request expired without an answer.',
-    heading: 'Swap request expired',
+  return message('SWAP_RESPONSE', args.requester, 'คำขอแลกเวรร้านยาหมดอายุ', {
+    preheader: 'คำขอแลกเวรร้านยาหมดอายุ เนื่องจากไม่มีการตอบรับ',
+    heading: 'คำขอแลกเวรร้านยาหมดอายุ',
     paragraphs: [
-      `Hi ${args.requester.fullName},`,
-      `${args.target.fullName} did not respond before the 24-hour cutoff, so the request expired. You keep your shift.`,
+      `เรียน ${args.requester.fullName},`,
+      `${args.target.fullName} ไม่ได้ตอบรับการแลกเวรร้านยาในเวลาที่กำหนด เวลาปฏิบัติการยังคงเดิม`,
     ],
-    details: [['Your shift', describe(args.requesterShift)]],
-    buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+    details: [['เวลาปฏิบัติการของคุณ', describe(args.requesterShift)]],
+    buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
   });
 }
 
@@ -181,22 +181,22 @@ export function shiftReminderEmail(args: {
   return message(
     'SHIFT_REMINDER',
     args.recipient,
-    `Upcoming shift tomorrow: ${args.shift.tagName}`,
+    `แจ้งเตือนเวรร้านยา ${args.shift.tagName}`,
     {
-      preheader: `Reminder: ${describe(args.shift)}`,
-      heading: 'Upcoming Shift Tomorrow',
+      preheader: `จ้งเตือนเวรร้านยา : ${describe(args.shift)}`,
+      heading: 'แจ้งเตือนเวรร้านยาวันพรุ่งนี้',
       paragraphs: [
-        `Hi ${args.recipient.fullName},`,
-        'This is a reminder that you are on duty in about 24 hours.',
+        `เรียน ${args.recipient.fullName},`,
+        'แจ้งเตือนเวรร้านยาวันพรุ่งนี้',
       ],
       details: [
-        ['Shift', describe(args.shift)],
+        ['เวรร้านยา', describe(args.shift)],
         [
-          'Working with',
-          args.coworkers.length > 0 ? args.coworkers.join(', ') : 'No one else is assigned yet',
+          'ปฏิบัติงานร่วมกับ',
+          args.coworkers.length > 0 ? args.coworkers.join(', ') : 'ยังไม่มีใครเข้าเวรร่วมด้วย',
         ],
       ],
-      buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+      buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
     },
   );
 }
@@ -207,19 +207,19 @@ export function assignmentsEmail(args: { recipient: Person; shifts: ShiftInfo[] 
   return message(
     'ADMIN_BROADCAST',
     args.recipient,
-    `You have ${count} new shift${count === 1 ? '' : 's'}`,
+    `คุณมีเวรร้านยา ${count} ครั้ง`,
     {
-      preheader: `${count} new shift${count === 1 ? '' : 's'} on your schedule.`,
-      heading: 'New shifts on your schedule',
+      preheader: `คุณมีเวรร้านยา ${count}  ครั้ง`,
+      heading: 'คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ ',
       paragraphs: [
-        `Hi ${args.recipient.fullName},`,
-        `You were assigned to the following shift${count === 1 ? '' : 's'}:`,
+        `เรียน ${args.recipient.fullName},`,
+        `คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ดังนี้:`,
       ],
       details: args.shifts
         .slice()
         .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
         .map((shift, index) => [`Shift ${index + 1}`, describe(shift)]),
-      buttons: [{ label: 'View my shifts', url: appUrl('/my-shifts') }],
+      buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
     },
   );
 }

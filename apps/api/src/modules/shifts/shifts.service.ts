@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  BatchAssignmentsInput,
+  BatchAssignmentsResultDto,
   createRecurringShiftsSchema,
   createShiftSchema,
   listShiftsQuerySchema,
@@ -346,4 +348,148 @@ export async function unassign(shiftId: string, assignmentId: string): Promise<v
     return emails;
   });
   await sendEmails(emails);
+}
+
+export async function batchAssignments(
+  input: BatchAssignmentsInput,
+): Promise<BatchAssignmentsResultDto> {
+  const { assign = [], unassign = [], notify = true } = input;
+  if (assign.length === 0 && unassign.length === 0) {
+    return { assignedCount: 0, unassignedCount: 0 };
+  }
+
+  // Deduplicate and filter out redundant operations
+  const uniqueUnassign = Array.from(
+    new Map(unassign.map((u) => [`${u.shiftId}:${u.userId}`, u])).values(),
+  );
+  const uniqueAssign = Array.from(
+    new Map(assign.map((a) => [`${a.shiftId}:${a.userId}`, a])).values(),
+  );
+
+  const unassignKeys = new Set(uniqueUnassign.map((u) => `${u.shiftId}:${u.userId}`));
+  const assignKeys = new Set(uniqueAssign.map((a) => `${a.shiftId}:${a.userId}`));
+
+  // If someone unassigned and assigned the exact same pair in one batch, cancel both out
+  const finalUnassign = uniqueUnassign.filter((u) => !assignKeys.has(`${u.shiftId}:${u.userId}`));
+  const finalAssign = uniqueAssign.filter((a) => !unassignKeys.has(`${a.shiftId}:${a.userId}`));
+
+  const { cancelEmails, assignedUserEmails, assignedCount, unassignedCount } =
+    await prisma.$transaction(async (tx) => {
+      let unassignedCount = 0;
+      let assignedCount = 0;
+      const cancelEmails: EmailMessage[] = [];
+
+      // 1. Process unassignments first so freed seats become available for new assignments
+      for (const item of finalUnassign) {
+        const assignment = await tx.shiftAssignment.findUnique({
+          where: { shiftId_userId: { shiftId: item.shiftId, userId: item.userId } },
+          include: { shift: { include: { tag: true } }, user: true },
+        });
+        if (!assignment) continue;
+
+        if (assignment.isSwapped) {
+          throw conflict(
+            `The shift on ${formatShiftWindow(assignment.shift.startTime, assignment.shift.endTime)} for ${assignment.user.fullName} has been swapped and cannot be unassigned`,
+          );
+        }
+
+        await lockShift(tx, item.shiftId);
+        const emails = await cancelPendingSwapsForAssignments(
+          tx,
+          [assignment.id],
+          'An administrator changed the staffing of this shift, so the pending swap request was cancelled.',
+        );
+        cancelEmails.push(...emails);
+
+        await tx.shiftAssignment.delete({ where: { id: assignment.id } });
+        unassignedCount++;
+      }
+
+      // 2. Process assignments
+      const newlyAssignedPerUser = new Map<
+        string,
+        {
+          user: { id: string; fullName: string; email: string };
+          shifts: { tagName: string; startTime: Date; endTime: Date }[];
+        }
+      >();
+
+      for (const item of finalAssign) {
+        const existing = await tx.shiftAssignment.findUnique({
+          where: { shiftId_userId: { shiftId: item.shiftId, userId: item.userId } },
+        });
+        if (existing) continue;
+
+        const user = await tx.user.findUnique({ where: { id: item.userId } });
+        if (!user || !user.isActive || !user.worksShifts) {
+          throw notFound('Active pharmacist not found');
+        }
+
+        const shift = await lockShift(tx, item.shiftId);
+        const currentCount = await tx.shiftAssignment.count({ where: { shiftId: item.shiftId } });
+        if (currentCount >= shift.requiredStaffCount) {
+          throw conflict(
+            `Shift ${shift.tag.name} (${formatShiftWindow(shift.startTime, shift.endTime)}) is already fully staffed (${currentCount}/${shift.requiredStaffCount})`,
+          );
+        }
+
+        const clash = await findOverlappingAssignment(
+          tx,
+          item.userId,
+          shift.startTime,
+          shift.endTime,
+        );
+        if (clash) {
+          throw conflict(
+            `${user.fullName} already works ${clash.shift.tag.name} (${formatShiftWindow(clash.shift.startTime, clash.shift.endTime)}), which overlaps this shift`,
+          );
+        }
+
+        await tx.shiftAssignment.create({
+          data: { shiftId: item.shiftId, userId: item.userId },
+        });
+        assignedCount++;
+
+        if (notify) {
+          const entry = newlyAssignedPerUser.get(item.userId) ?? {
+            user: { id: user.id, fullName: user.fullName, email: user.email },
+            shifts: [],
+          };
+          entry.shifts.push({
+            tagName: shift.tag.name,
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+          });
+          newlyAssignedPerUser.set(item.userId, entry);
+        }
+      }
+
+      const assignedUserEmails: EmailMessage[] = [];
+      if (notify) {
+        for (const entry of newlyAssignedPerUser.values()) {
+          assignedUserEmails.push(
+            assignmentsEmail({
+              recipient: entry.user,
+              shifts: entry.shifts,
+            }),
+          );
+        }
+      }
+
+      return {
+        cancelEmails,
+        assignedUserEmails,
+        assignedCount,
+        unassignedCount,
+      };
+    });
+
+  if (cancelEmails.length > 0) {
+    await sendEmails(cancelEmails);
+  }
+  if (assignedUserEmails.length > 0) {
+    await sendEmails(assignedUserEmails);
+  }
+
+  return { assignedCount, unassignedCount };
 }

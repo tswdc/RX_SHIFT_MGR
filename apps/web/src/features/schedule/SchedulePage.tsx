@@ -1,10 +1,11 @@
 import type { ShiftDto } from '@rx/shared';
-import { CalendarDays, List, Plus, Wand2 } from 'lucide-react';
+import { CalendarDays, LayoutGrid, List, Plus, Wand2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { AgendaView } from '@/components/calendar/AgendaView';
 import { AutoAssignSheet } from '@/components/shifts/AutoAssignSheet';
 import { ShiftDetailsSheet } from '@/components/shifts/ShiftDetailsSheet';
 import { ShiftFormSheet, type ShiftFormTarget } from '@/components/shifts/ShiftFormSheet';
+import { ShiftPlanningGrid } from '@/components/shifts/ShiftPlanningGrid';
 import { Button } from '@/components/ui/button';
 import { CheckboxRow, Select } from '@/components/ui/form';
 import { ErrorNotice, PageHeader, Segmented, Spinner } from '@/components/ui/misc';
@@ -18,7 +19,7 @@ const CalendarView = lazy(() =>
   import('@/components/calendar/CalendarView').then((m) => ({ default: m.CalendarView })),
 );
 
-type View = 'calendar' | 'list';
+type View = 'calendar' | 'list' | 'grid';
 
 /**
  * The team schedule. Desktop defaults to the calendar grid, phones to the
@@ -94,6 +95,7 @@ export function SchedulePage() {
           options={[
             { value: 'calendar', label: 'Calendar', icon: <CalendarDays /> },
             { value: 'list', label: 'List', icon: <List /> },
+            { value: 'grid', label: 'Grid', icon: <LayoutGrid /> },
           ]}
         />
         <div className="grid grid-cols-2 gap-2 md:flex md:flex-1 md:flex-wrap md:items-center">
@@ -158,6 +160,20 @@ export function SchedulePage() {
             onDateClick={isAdmin ? (date) => setFormTarget({ mode: 'create', date }) : undefined}
           />
         </Suspense>
+      ) : activeView === 'grid' ? (
+        shifts.isPending ? (
+          <Spinner />
+        ) : (
+          <ShiftPlanningGrid
+            shifts={shifts.data ?? []}
+            selectedDay={selectedDay}
+            onSelectDay={setSelectedDay}
+            isAdmin={isAdmin}
+            meId={me?.id}
+            onSelectShift={setSelected}
+            coworkers={coworkers}
+          />
+        )
       ) : shifts.isPending ? (
         <Spinner />
       ) : (
