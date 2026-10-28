@@ -35,9 +35,9 @@ export interface OutboundEmail {
   idempotencyKey?: string | null;
 }
 
-export type SendStatus = 'SENT' | 'FAILED' | 'DUPLICATE';
+type SendStatus = 'SENT' | 'FAILED' | 'DUPLICATE';
 
-export interface SendResult {
+interface SendResult {
   status: SendStatus;
   provider?: EmailProvider;
   logId?: string;
@@ -51,7 +51,7 @@ export function idempotencyKey(...parts: (string | number | Date)[]): string {
 
 export const EXPIRED_SESSION_NOTICE = (name: string) =>
   `This message was sent by the system on behalf of ${name} due to an expired authorization session.`;
-export const ON_BEHALF_NOTICE = (name: string) =>
+const ON_BEHALF_NOTICE = (name: string) =>
   `This message was sent by the system on behalf of ${name}. Replies go to ${name}.`;
 
 /** A QUEUED/RETRYING row older than this is from a crashed process and may be reclaimed. */

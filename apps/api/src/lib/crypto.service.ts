@@ -25,10 +25,10 @@ import { env } from '../config/env';
  *   given, so an envelope copied to another row or purpose cannot be opened.
  */
 
-export const ALGORITHM = 'aes-256-gcm';
-export const KEY_BYTES = 32;
-export const IV_BYTES = 12;
-export const AUTH_TAG_BYTES = 16;
+const ALGORITHM = 'aes-256-gcm';
+const KEY_BYTES = 32;
+const IV_BYTES = 12;
+const AUTH_TAG_BYTES = 16;
 
 /** The three parts persisted for one encrypted secret. */
 export interface EncryptedSecret {

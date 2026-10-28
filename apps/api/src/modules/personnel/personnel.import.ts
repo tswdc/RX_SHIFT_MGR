@@ -11,7 +11,7 @@ import { AppError, badRequest, unprocessable } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { assertActiveAdminRemains, releaseUserCommitments } from './personnel.service';
 
-export const MAX_IMPORT_ROWS = 2000;
+const MAX_IMPORT_ROWS = 2000;
 export const IMPORT_TEMPLATE_CSV =
   'email,fullName,role,worksShifts\njane.doe@example.com,Jane Doe,PHARMACY,yes\n';
 
@@ -45,7 +45,7 @@ function normalizeHeader(header: string): string {
   return HEADER_ALIASES[key] ?? key;
 }
 
-export function detectFormat(filename: string): ImportFormat {
+function detectFormat(filename: string): ImportFormat {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.csv')) return 'csv';
   if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) return 'xlsx';
@@ -105,7 +105,7 @@ function isBlank(row: RawRow): boolean {
 }
 
 /** Read the file and validate every row; no database access. */
-export async function parsePersonnelFile(
+async function parsePersonnelFile(
   buffer: Buffer,
   filename: string,
 ): Promise<{

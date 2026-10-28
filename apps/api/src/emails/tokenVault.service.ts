@@ -23,7 +23,7 @@ import {
  * the system provider uses the token of the admin who connected for system mail.
  */
 
-export type DelegatedTokenResult =
+type DelegatedTokenResult =
   | { status: 'OK'; accessToken: string }
   /** The user never connected their mailbox (or disconnected it). */
   | { status: 'NOT_CONNECTED' }
@@ -32,7 +32,7 @@ export type DelegatedTokenResult =
   /** Entra ID or the network failed; the token itself may still be fine. */
   | { status: 'UNAVAILABLE'; reason: string };
 
-export interface MailConnection {
+interface MailConnection {
   connected: boolean;
   /** True when a token exists but was revoked: show the re-consent prompt. */
   reconnectRequired: boolean;
