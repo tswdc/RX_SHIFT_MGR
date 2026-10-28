@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/form';
 import { ErrorNotice, PageHeader, Spinner } from '@/components/ui/misc';
-import { errorMessage } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { apiDownload, errorMessage } from '@/lib/api';
 import { endOfMonth } from 'date-fns';
-import { format, now } from '@/lib/dates';
+import { formatGregorian, now } from '@/lib/dates';
 import { useMe, useSummary } from '@/lib/queries';
 
-const monthStart = () => format(now(), 'yyyy-MM-01');
+const monthStart = () => formatGregorian(now(), 'yyyy-MM-01');
 const monthEnd = () => {
-  return format(endOfMonth(now()), 'yyyy-MM-dd');
+  return formatGregorian(endOfMonth(now()), 'yyyy-MM-dd');
 };
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: 'warn' }) {
@@ -34,6 +35,7 @@ export function SummaryPage() {
   const { data: me } = useMe();
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(monthEnd);
+  const [exportError, setExportError] = useState('');
   const summary = useSummary(from, to);
   const data = summary.data;
   const tagNames = data?.byTag.map((t) => t.name) ?? [];
@@ -49,14 +51,32 @@ export function SummaryPage() {
           <Input id="sum-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
+      <Button
+        variant="outline"
+        className="mb-4"
+        disabled={!data}
+        onClick={() => {
+          setExportError('');
+          apiDownload(
+            `/analytics/summary/export?from=${from}&to=${to}`,
+            `summary-${from}-to-${to}.xlsx`,
+          ).catch((e) => setExportError(errorMessage(e)));
+        }}
+      >
+        Export to Excel
+      </Button>
+      {exportError && <ErrorNotice message={exportError} />}
 
-      {summary.error && <ErrorNotice message={errorMessage(summary.error)} />}
+      {summary.error &&<ErrorNotice message={errorMessage(summary.error)} />}
       {!data ? (
         summary.isPending && <Spinner />
       ) : (
         <div className="flex flex-col gap-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Shifts" value={data.totals.shifts} />
+            <Stat label="Working hours" value={data.totals.hours} />
+            <Stat label="Your shifts" value={data.mine.total} />
+            <Stat label="Your hours" value={data.mine.hours} />
             <Stat label="Seats filled" value={data.totals.seatsFilled} />
             <Stat label="Seats open" value={data.totals.seatsOpen} tone="warn" />
             <Stat label="Understaffed shifts" value={data.totals.understaffedShifts} tone="warn" />
@@ -79,7 +99,7 @@ export function SummaryPage() {
                       />
                       {tag.name}
                       <span className="ml-auto text-sm text-muted-foreground">
-                        {tag.shifts} shifts
+                        {tag.shifts} shifts · {tag.hours} h
                       </span>
                     </div>
                     <div
@@ -116,7 +136,9 @@ export function SummaryPage() {
                     <Card className="p-3">
                       <div className="flex justify-between font-medium">
                         <span>{p.fullName}</span>
-                        <span>{p.total}</span>
+                        <span>
+                          {p.total} · {p.hours} h
+                        </span>
                       </div>
                       <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
                         {tagNames.map((name) => (
@@ -140,6 +162,7 @@ export function SummaryPage() {
                         </th>
                       ))}
                       <th className="p-3 text-right font-medium">Total</th>
+                      <th className="p-3 text-right font-medium">Hours</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -152,6 +175,7 @@ export function SummaryPage() {
                           </td>
                         ))}
                         <td className="p-3 text-right font-medium tabular-nums">{p.total}</td>
+                        <td className="p-3 text-right tabular-nums">{p.hours}</td>
                       </tr>
                     ))}
                   </tbody>

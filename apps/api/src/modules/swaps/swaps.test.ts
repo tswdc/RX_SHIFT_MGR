@@ -376,3 +376,57 @@ describe('swaps with admins', () => {
     expect((await request(alice, mine, withWorking)).status).toBe(201);
   });
 });
+
+describe('admin-arranged swaps', () => {
+  it('swaps two pharmacists immediately, records it and emails both', async () => {
+    const admin = await createUser('ADMIN');
+    const { mine, theirs } = await setup();
+    const res = await api()
+      .post('/api/swaps/admin')
+      .set('Authorization', admin.auth)
+      .send({ assignmentAId: mine.id, assignmentBId: theirs.id });
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe('ACCEPTED');
+    const [a, b] = await Promise.all([
+      prisma.shiftAssignment.findUnique({ where: { id: mine.id } }),
+      prisma.shiftAssignment.findUnique({ where: { id: theirs.id } }),
+    ]);
+    expect(a).toMatchObject({ userId: bob.id, isSwapped: true });
+    expect(b).toMatchObject({ userId: alice.id, isSwapped: true });
+    expect(testOutbox).toHaveLength(2);
+  });
+
+  it('still enforces the swap rules and is admin-only', async () => {
+    const admin = await createUser('ADMIN');
+    const { mine, theirs } = await setup(10, 120);
+    const body = { assignmentAId: mine.id, assignmentBId: theirs.id };
+    const tooLate = await api()
+      .post('/api/swaps/admin')
+      .set('Authorization', admin.auth)
+      .send(body);
+    expect(tooLate.status).toBe(400);
+    const notAdmin = await api()
+      .post('/api/swaps/admin')
+      .set('Authorization', alice.auth)
+      .send(body);
+    expect(notAdmin.status).toBe(403);
+  });
+
+  it('lets an admin list swap options for a pharmacist’s assignment', async () => {
+    const admin = await createUser('ADMIN');
+    const { mine, theirs } = await setup();
+    const res = await api()
+      .get('/api/swaps/options')
+      .query({ assignmentId: mine.id })
+      .set('Authorization', admin.auth);
+    expect(res.status).toBe(200);
+    expect(res.body.options.map((o: { assignmentId: string }) => o.assignmentId)).toEqual([
+      theirs.id,
+    ]);
+    const other = await api()
+      .get('/api/swaps/options')
+      .query({ assignmentId: mine.id })
+      .set('Authorization', carol.auth);
+    expect(other.status).toBe(404);
+  });
+});

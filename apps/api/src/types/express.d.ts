@@ -10,6 +10,7 @@ declare global {
       role: Role;
       worksShifts: boolean;
       azureAdObjectId: string;
+      termsVersion: string | null;
     }
 
     interface Request {

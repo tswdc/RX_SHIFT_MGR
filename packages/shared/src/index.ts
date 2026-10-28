@@ -6,3 +6,4 @@ export * from './contracts/scheduling';
 export * from './contracts/shifts';
 export * from './contracts/swaps';
 export * from './contracts/mail';
+export * from './contracts/terms';

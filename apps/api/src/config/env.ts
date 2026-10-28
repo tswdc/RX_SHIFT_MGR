@@ -55,6 +55,25 @@ const envSchema = z.object({
   AZURE_AD_API_AUDIENCE: z.string().min(1),
   AZURE_AD_API_SCOPE: z.string().min(1).default('access_as_user'),
   AZURE_AD_AUTO_PROVISION: booleanString,
+  /**
+   * Case-insensitive regular expression tested against the Graph `/me`
+   * `department`, `companyName` and `onPremisesDistinguishedName` (whitespace
+   * collapsed); a match in any one lets the user sign in. Checked at sign-in and
+   * refreshed every PROFILE_REFRESH_HOURS. Empty disables the check.
+   */
+  AZURE_AD_ALLOWED_PATTERN: z
+    .string()
+    .default('school\\s+of\\s+pharmacy')
+    .transform((value, ctx) => {
+      if (!value.trim()) return undefined;
+      try {
+        return new RegExp(value.trim(), 'i');
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'must be a valid regular expression' });
+        return z.NEVER;
+      }
+    }),
+  PROFILE_REFRESH_HOURS: z.coerce.number().positive().default(12),
 
   /**
    * System mail provider (reminders, broadcasts, and fallback for swap mail):
@@ -124,6 +143,11 @@ function parseEnv(): Env {
   }
   if (env.EMAIL_TRANSPORT === 'graph_admin' && !env.AZURE_AD_API_CLIENT_SECRET) {
     problems.push('AZURE_AD_API_CLIENT_SECRET is required when EMAIL_TRANSPORT=graph_admin');
+  }
+  if (env.AZURE_AD_ALLOWED_PATTERN && !env.AZURE_AD_API_CLIENT_SECRET) {
+    problems.push(
+      'AZURE_AD_API_CLIENT_SECRET is required when AZURE_AD_ALLOWED_PATTERN is set (profile lookup)',
+    );
   }
   if (env.GRAPH_DELEGATED_MAIL_ENABLED && !env.AZURE_AD_API_CLIENT_SECRET) {
     problems.push('AZURE_AD_API_CLIENT_SECRET is required when GRAPH_DELEGATED_MAIL_ENABLED=true');

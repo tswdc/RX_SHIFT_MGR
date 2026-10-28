@@ -1,27 +1,17 @@
-import { Readable } from 'node:stream';
-import csvParser from 'csv-parser';
-import * as XLSX from 'xlsx';
 import {
   personnelImportRowSchema,
   type PersonnelImportResult,
   type PersonnelImportRow,
   type PersonnelImportRowError,
 } from '@rx/shared';
-import { AppError, badRequest, unprocessable } from '../../lib/errors';
+import { AppError, unprocessable } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
+import { headerKey, readSpreadsheet } from '../../lib/spreadsheet';
 import { assertActiveAdminRemains, releaseUserCommitments } from './personnel.service';
 
 const MAX_IMPORT_ROWS = 2000;
 export const IMPORT_TEMPLATE_CSV =
   'email,fullName,role,worksShifts\njane.doe@example.com,Jane Doe,PHARMACY,yes\n';
-
-type ImportFormat = 'csv' | 'xlsx';
-
-interface RawRow {
-  /** 1-based row number in the file, header = row 1. */
-  row: number;
-  values: Record<string, string>;
-}
 
 /** Map header spellings people actually use in spreadsheets onto our columns. */
 const HEADER_ALIASES: Record<string, 'email' | 'fullName' | 'role' | 'worksShifts'> = {
@@ -37,71 +27,8 @@ const HEADER_ALIASES: Record<string, 'email' | 'fullName' | 'role' | 'worksShift
 };
 
 function normalizeHeader(header: string): string {
-  const key = header
-    .replace(/^\uFEFF/, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_-]+/g, '');
+  const key = headerKey(header);
   return HEADER_ALIASES[key] ?? key;
-}
-
-function detectFormat(filename: string): ImportFormat {
-  const lower = filename.toLowerCase();
-  if (lower.endsWith('.csv')) return 'csv';
-  if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) return 'xlsx';
-  throw badRequest('Upload a .csv, .xlsx or .xls file');
-}
-
-async function readCsv(buffer: Buffer): Promise<RawRow[]> {
-  const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
-  // Spreadsheet apps in many locales export CSV with semicolons.
-  const separator = firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',';
-
-  const rows: RawRow[] = [];
-  await new Promise<void>((resolve, reject) => {
-    let row = 1;
-    Readable.from([text])
-      .pipe(csvParser({ separator, mapHeaders: ({ header }) => normalizeHeader(header) }))
-      .on('data', (record: Record<string, string>) => {
-        row += 1;
-        rows.push({ row, values: record });
-      })
-      .on('end', resolve)
-      .on('error', reject);
-  });
-  return rows;
-}
-
-function readWorkbook(buffer: Buffer): RawRow[] {
-  let workbook: XLSX.WorkBook;
-  try {
-    workbook = XLSX.read(buffer, { type: 'buffer', dense: true });
-  } catch {
-    throw badRequest('The spreadsheet could not be read');
-  }
-  const sheetName = workbook.SheetNames[0];
-  const sheet = sheetName ? workbook.Sheets[sheetName] : undefined;
-  if (!sheet) return [];
-
-  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-    header: 1,
-    raw: false,
-    defval: '',
-    blankrows: true,
-  });
-  const [headerRow, ...dataRows] = matrix;
-  const headers = (headerRow ?? []).map((cell) => normalizeHeader(String(cell)));
-  return dataRows.map((cells, index) => ({
-    row: index + 2,
-    values: Object.fromEntries(
-      headers.map((header, column) => [header, String(cells[column] ?? '')]),
-    ),
-  }));
-}
-
-function isBlank(row: RawRow): boolean {
-  return Object.values(row.values).every((value) => value.trim() === '');
 }
 
 /** Read the file and validate every row; no database access. */
@@ -113,10 +40,7 @@ async function parsePersonnelFile(
   errors: PersonnelImportRowError[];
   totalRows: number;
 }> {
-  const format = detectFormat(filename);
-  const raw = (format === 'csv' ? await readCsv(buffer) : readWorkbook(buffer)).filter(
-    (row) => !isBlank(row),
-  );
+  const raw = await readSpreadsheet(buffer, filename, normalizeHeader);
 
   if (raw.length === 0) throw unprocessable('The file has no personnel rows');
   if (raw.length > MAX_IMPORT_ROWS) {

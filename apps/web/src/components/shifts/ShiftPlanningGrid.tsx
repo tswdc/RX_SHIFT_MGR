@@ -18,24 +18,33 @@ import { useMemo, useState } from 'react';
 import { CapacityBadge } from '@/components/shifts/CapacityBadge';
 import { AvatarStack } from '@/components/ui/avatar-stack';
 import { Button } from '@/components/ui/button';
-import { EmptyState, Spinner } from '@/components/ui/misc';
+import { EmptyState, Segmented, Spinner } from '@/components/ui/misc';
+import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { api } from '@/lib/api';
 import {
   addDays,
+  addMonths,
   format,
   formatShiftDate,
   formatShiftTime,
   isSameDay,
+  monthEnd,
+  monthStart,
   now,
+  parseISO,
   weekStart,
 } from '@/lib/dates';
 import { SCHEDULE_KEYS, useApiMutation } from '@/lib/mutations';
 import { cn } from '@/lib/utils';
 
+export type GridSpan = 'week' | 'month';
+
 interface ShiftPlanningGridProps {
   shifts: ShiftDto[];
   selectedDay: Date;
   onSelectDay: (day: Date) => void;
+  span: GridSpan;
+  onSpanChange: (span: GridSpan) => void;
   isAdmin: boolean;
   meId: string | undefined;
   onSelectShift: (shift: ShiftDto) => void;
@@ -53,14 +62,22 @@ export function ShiftPlanningGrid({
   shifts,
   selectedDay,
   onSelectDay,
+  span,
+  onSpanChange,
   isAdmin,
   meId,
   onSelectShift,
   coworkers,
 }: ShiftPlanningGridProps) {
-  const currentWeekStart = weekStart(selectedDay);
-  const currentWeekEnd = addDays(currentWeekStart, 6);
-  const isCurrentWeek = isSameDay(currentWeekStart, weekStart(now()));
+  const isMonth = span === 'month';
+  const rangeStart = isMonth ? monthStart(selectedDay) : weekStart(selectedDay);
+  const rangeEnd = isMonth ? monthEnd(selectedDay) : addDays(rangeStart, 6);
+  const isCurrentRange = isMonth
+    ? isSameDay(rangeStart, monthStart(now()))
+    : isSameDay(rangeStart, weekStart(now()));
+  const step = (dir: 1 | -1) =>
+    onSelectDay(isMonth ? addMonths(selectedDay, dir) : addDays(selectedDay, 7 * dir));
+  const unit = isMonth ? 'month' : 'week';
 
   const [stagedAssign, setStagedAssign] = useState<
     Map<string, { shiftId: string; userId: string }>
@@ -156,13 +173,38 @@ export function ShiftPlanningGrid({
     return count;
   };
 
-  const handleApply = () => {
-    batchMutation.mutate({
-      assign: Array.from(stagedAssign.values()),
-      unassign: Array.from(stagedUnassign.values()),
-      notify,
-    });
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const applyBatch = () => {
+    batchMutation.mutate(
+      {
+        assign: Array.from(stagedAssign.values()),
+        unassign: Array.from(stagedUnassign.values()),
+        notify,
+      },
+      { onSuccess: () => setPreviewOpen(false) },
+    );
   };
+
+  // With emailing on, show who will be emailed what before anything is saved.
+  const handleApply = () => (notify ? setPreviewOpen(true) : applyBatch());
+
+  /** One email per pharmacist, mirroring the server's batched assignment email. */
+  const emailPreview = useMemo(() => {
+    const shiftById = new Map(sortedShifts.map((s) => [s.id, s]));
+    const byUser = new Map<string, { person: CoworkerDto; shifts: ShiftDto[] }>();
+    for (const { shiftId, userId } of stagedAssign.values()) {
+      const shift = shiftById.get(shiftId);
+      const person = coworkers.find((c) => c.id === userId);
+      if (!shift || !person) continue;
+      const entry = byUser.get(userId) ?? { person, shifts: [] };
+      entry.shifts.push(shift);
+      byUser.set(userId, entry);
+    }
+    return Array.from(byUser.values()).sort((a, b) =>
+      a.person.fullName.localeCompare(b.person.fullName),
+    );
+  }, [stagedAssign, sortedShifts, coworkers]);
 
   const handleDiscard = () => {
     setStagedAssign(new Map());
@@ -198,24 +240,26 @@ export function ShiftPlanningGrid({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => onSelectDay(addDays(selectedDay, -7))}
-            aria-label="Previous week"
+            onClick={() => step(-1)}
+            aria-label={`Previous ${unit}`}
           >
             <ChevronLeft className="size-5" />
           </Button>
           <span className="text-sm font-semibold tracking-tight md:text-base">
-            {format(currentWeekStart, 'd MMM')} – {format(currentWeekEnd, 'd MMM yyyy')}
+            {isMonth
+              ? format(rangeStart, 'MMMM yyyy')
+              : `${format(rangeStart, 'd MMM')} – ${format(rangeEnd, 'd MMM yyyy')}`}
           </span>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => onSelectDay(addDays(selectedDay, 7))}
-            aria-label="Next week"
+            onClick={() => step(1)}
+            aria-label={`Next ${unit}`}
           >
             <ChevronRight className="size-5" />
           </Button>
-          {!isCurrentWeek && (
+          {!isCurrentRange && (
             <Button
               type="button"
               variant="outline"
@@ -223,9 +267,20 @@ export function ShiftPlanningGrid({
               onClick={() => onSelectDay(now())}
               className="ml-2 h-8 text-xs"
             >
-              This week
+              This {unit}
             </Button>
           )}
+          <div className="ml-2">
+            <Segmented
+              label="Grid range"
+              value={span}
+              onChange={onSpanChange}
+              options={[
+                { value: 'week', label: 'Week' },
+                { value: 'month', label: 'Month' },
+              ]}
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -245,7 +300,7 @@ export function ShiftPlanningGrid({
       {sortedShifts.length === 0 ? (
         <EmptyState
           icon={<Users />}
-          title="No shifts found for this week"
+          title={`No shifts found for this ${unit}`}
         >
           {isAdmin ? (
             <p>Create new shifts or run auto-assignment from the top buttons to plan this period.</p>
@@ -275,8 +330,42 @@ export function ShiftPlanningGrid({
                   return (
                     <th
                       key={shift.id}
-                      className="min-w-[140px] max-w-[170px] border-r px-3 py-2.5 font-normal transition-colors hover:bg-accent/40"
+                      title={`${formatShiftDate(shift.startTime)} · ${shift.tag.name} · ${formatShiftTime(shift.startTime, shift.endTime)}`}
+                      className={cn(
+                        'border-r font-normal transition-colors hover:bg-accent/40',
+                        isMonth
+                          ? 'min-w-[64px] max-w-[72px] px-1 py-2 text-center'
+                          : 'min-w-[140px] max-w-[170px] px-3 py-2.5',
+                      )}
                     >
+                      {isMonth ? (
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className="text-[10px] uppercase leading-none text-muted-foreground">
+                            {format(parseISO(shift.startTime), 'EEE')}
+                          </span>
+                          <span className="text-sm font-semibold leading-tight text-foreground">
+                            {format(parseISO(shift.startTime), 'd MMM')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onSelectShift(shift)}
+                            className="flex max-w-full items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                            aria-label={`${shift.tag.name}, view or edit shift details`}
+                          >
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: shift.tag.colorCode }}
+                              aria-hidden
+                            />
+                            <span className="truncate">{shift.tag.name.slice(0, 3)}</span>
+                          </button>
+                          <CapacityBadge
+                            assigned={effectiveCount}
+                            required={shift.requiredStaffCount}
+                            compact
+                          />
+                        </div>
+                      ) : (
                       <div className="flex flex-col gap-1">
                         <span className="text-xs font-semibold text-foreground">
                           {formatShiftDate(shift.startTime)}
@@ -305,6 +394,7 @@ export function ShiftPlanningGrid({
                           />
                         </div>
                       </div>
+                      )}
                     </th>
                   );
                 })}
@@ -506,6 +596,55 @@ export function ShiftPlanningGrid({
           </div>
         </div>
       )}
+
+      <ResponsiveDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        title="Preview emails"
+        description="Review what will be sent, then save. Nothing is sent until you confirm."
+      >
+        <div className="flex flex-col gap-4">
+          {emailPreview.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No assignment emails will be sent. Only removals are staged
+              {stagedUnassign.size > 0 ? '; any pending swaps they cancel notify the people involved' : ''}.
+            </p>
+          ) : (
+            <ul className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto">
+              {emailPreview.map(({ person, shifts: list }) => (
+                <li key={person.id} className="rounded-xl border p-3 text-sm">
+                  <p className="text-xs text-muted-foreground">To: {person.fullName}</p>
+                  <p className="mt-1 font-medium">คุณมีเวรร้านยา {list.length} ครั้ง</p>
+                  <p className="mt-2 text-muted-foreground">เรียน {person.fullName},</p>
+                  <p className="text-muted-foreground">คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ดังนี้:</p>
+                  <ul className="mt-2 flex flex-col gap-1">
+                    {list
+                      .slice()
+                      .sort(
+                        (a, b) =>
+                          new Date(a.startTime).getTime() - new Date(b.startTime).getTime(),
+                      )
+                      .map((s, i) => (
+                        <li key={s.id}>
+                          Shift {i + 1}: {s.tag.name} · {formatShiftDate(s.startTime)},{' '}
+                          {formatShiftTime(s.startTime, s.endTime)}
+                        </li>
+                      ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => setPreviewOpen(false)}>
+              Back
+            </Button>
+            <Button disabled={batchMutation.isPending} onClick={applyBatch}>
+              {batchMutation.isPending ? 'Saving…' : 'Save & send'}
+            </Button>
+          </div>
+        </div>
+      </ResponsiveDialog>
     </div>
   );
 }
