@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { CheckboxRow, Field, Select } from '@/components/ui/form';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { api } from '@/lib/api';
-import { formatShiftFull, parseISO, toLocalDate } from '@/lib/dates';
+import { formatShiftDate, formatShiftFull, formatShiftTime, parseISO, toLocalDate } from '@/lib/dates';
 import { SCHEDULE_KEYS, useApiMutation } from '@/lib/mutations';
 import { useCoworkers, type Me } from '@/lib/queries';
 import { AdminSwapDialog, type AdminSwapSource } from './AdminSwapDialog';
@@ -213,10 +213,23 @@ function AssignPharmacist({ shift }: { shift: ShiftDto }) {
   const taken = new Set(shift.assignments.map((a) => a.userId));
   const candidates = coworkers.filter((c) => c.worksShifts && !taken.has(c.id));
 
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const person = coworkers.find((c) => c.id === userId);
+
   const assign = useApiMutation(
     () => api.post(`/shifts/${shift.id}/assignments`, { userId }, { notify }),
-    { invalidate: SCHEDULE_KEYS, success: 'Pharmacist assigned', onSuccess: () => setUserId('') },
+    {
+      invalidate: SCHEDULE_KEYS,
+      success: 'Pharmacist assigned',
+      onSuccess: () => {
+        setUserId('');
+        setPreviewOpen(false);
+      },
+    },
   );
+
+  // With emailing on, show the email before anything is saved.
+  const handleAssign = () => (notify ? setPreviewOpen(true) : assign.mutate(undefined));
 
   return (
     <section className="flex flex-col gap-3 rounded-xl border p-3">
@@ -238,9 +251,39 @@ function AssignPharmacist({ shift }: { shift: ShiftDto }) {
         checked={notify}
         onChange={(e) => setNotify(e.target.checked)}
       />
-      <Button disabled={!userId || assign.isPending} onClick={() => assign.mutate(undefined)}>
+      <Button disabled={!userId || assign.isPending} onClick={handleAssign}>
         <UserPlus /> Assign
       </Button>
+
+      <ResponsiveDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        title="Preview email"
+        description="Review what will be sent, then save. Nothing is sent until you confirm."
+      >
+        {person && (
+          <div className="flex flex-col gap-4">
+            <div className="rounded-xl border p-3 text-sm">
+              <p className="text-xs text-muted-foreground">To: {person.fullName}</p>
+              <p className="mt-1 font-medium">คุณมีเวรร้านยา 1 ครั้ง</p>
+              <p className="mt-2 text-muted-foreground">เรียน {person.fullName},</p>
+              <p className="text-muted-foreground">คุณมีเวรร้านยาที่ได้รับการจัดสรรค์ดังนี้:</p>
+              <p className="mt-2">
+                Shift 1: {shift.tag.name} · {formatShiftDate(shift.startTime)},{' '}
+                {formatShiftTime(shift.startTime, shift.endTime)}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" onClick={() => setPreviewOpen(false)}>
+                Back
+              </Button>
+              <Button disabled={assign.isPending} onClick={() => assign.mutate(undefined)}>
+                {assign.isPending ? 'Saving…' : 'Save & send'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </ResponsiveDialog>
     </section>
   );
 }

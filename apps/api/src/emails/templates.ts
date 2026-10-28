@@ -48,7 +48,7 @@ export function swapRequestEmail(args: {
     `แจ้งขอแลกเวรร้านยาจาก ${args.requester.fullName}`,
     {
       preheader: `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ.`,
-      heading: 'Shift swap request',
+      heading: 'คำขอแลกเปลี่ยนเวรร้านยา',
       paragraphs: [
         `เรียน ${args.target.fullName},`,
         `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ สามารถแลกเปลี่ยนได้เพียงครั้งเดียวเท่านั้น`,
@@ -56,7 +56,7 @@ export function swapRequestEmail(args: {
       details: [
         ['คุณจะต้องไปปฏิบัติงาน', describe(args.requesterShift)],
         ['ผู้ร้องขอจะไปปฏิบัติงาน', describe(args.targetShift)],
-        ['ตอบรับโดย', formatInstant(args.expiresAt)],
+        ['ตอบรับภายในวันเวลา', formatInstant(args.expiresAt)],
       ],
       buttons: [
         { label: 'ยอมรับ', url: link('accept') },
@@ -218,7 +218,7 @@ export function assignmentsEmail(args: { recipient: Person; shifts: ShiftInfo[] 
       details: args.shifts
         .slice()
         .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
-        .map((shift, index) => [`Shift ${index + 1}`, describe(shift)]),
+        .map((shift, index) => [`${index + 1}.`, describe(shift)]),
       buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
     },
   );
