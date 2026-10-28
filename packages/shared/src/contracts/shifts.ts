@@ -140,7 +140,19 @@ export interface BatchAssignmentsResultDto {
 export const importAssignmentsQuerySchema = z.object({
   dryRun: booleanQuerySchema.default(false),
   notify: booleanQuerySchema.default(true),
+  /** Create shifts that do not exist yet (from the shift type's defaults) instead of failing the row. */
+  createMissing: booleanQuerySchema.default(false),
 });
+
+/** A shift slot named in an import file that has not been created yet. */
+export interface MissingShiftSlot {
+  /** YYYY-MM-DD */
+  date: string;
+  /** Shift type name. */
+  shift: string;
+  /** HH:MM the shift would start at. */
+  startTime: string;
+}
 
 export interface AssignmentImportRowError {
   /** 1-based row number in the file, counting the header row as row 1. */
@@ -156,6 +168,10 @@ export interface AssignmentImportResult {
   assigned: number;
   /** Rows whose person already works that shift. */
   alreadyAssigned: number;
+  /** Shifts created (or that would be, on a dry run) because `createMissing` was set. */
+  createdShifts: number;
+  /** Slots the file refers to that do not exist; set `createMissing` to create them. */
+  missingShifts: MissingShiftSlot[];
   errors: AssignmentImportRowError[];
 }
 

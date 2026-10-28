@@ -52,11 +52,9 @@ describe('assignment import', () => {
     const shift = await makeShift(DAY, '08:00', '16:00');
     await assign(shift.id, alice.id);
     const res = await upload(
-      [
-        'Date,Shift,Email',
-        `${DAY},morning shift,${alice.email}`,
-        `${DAY},ช่วงเช้า,${bob.email}`,
-      ].join('\n'),
+      ['Date,Shift,Email', `${DAY},ช่วงเช้า,${alice.email}`, `${DAY},ช่วงเช้า,${bob.email}`].join(
+        '\n',
+      ),
       'plan.csv',
     );
     expect(res.status).toBe(200);
@@ -117,10 +115,7 @@ describe('assignment import', () => {
   it('needs startTime when a tag has two shifts that day, and refuses overlaps', async () => {
     const early = await makeShift(DAY, '08:00', '12:00');
     await makeShift(DAY, '13:00', '17:00');
-    const ambiguous = await upload(
-      `date,shift,email\n${DAY},ช่วงเช้า,${alice.email}\n`,
-      'a.csv',
-    );
+    const ambiguous = await upload(`date,shift,email\n${DAY},ช่วงเช้า,${alice.email}\n`, 'a.csv');
     expect(ambiguous.status).toBe(422);
 
     const ok = await upload(
@@ -137,6 +132,34 @@ describe('assignment import', () => {
     );
     expect(clash.status).toBe(422);
     expect(await prisma.shiftAssignment.count({ where: { shiftId: other.id } })).toBe(0);
+  });
+
+  it('lists missing shifts and creates them only when asked', async () => {
+    const csv = `date,shift,email\n${DAY},ช่วงเช้า,${alice.email}\n${DAY},ช่วงเช้า,${bob.email}\n`;
+    const refused = await upload(csv, 'plan.csv');
+    expect(refused.status).toBe(422);
+    expect(refused.body.error.details.missingShifts).toEqual([
+      { date: DAY, shift: 'ช่วงเช้า', startTime: '08:00' },
+    ]);
+    expect(await prisma.shift.count()).toBe(0);
+
+    const dry = await upload(csv, 'plan.csv', { createMissing: 'true', dryRun: 'true' });
+    expect(dry.status).toBe(200);
+    expect(dry.body).toMatchObject({ createdShifts: 1, assigned: 2, missingShifts: [] });
+    expect(await prisma.shift.count()).toBe(0);
+
+    const done = await upload(csv, 'plan.csv', { createMissing: 'true' });
+    expect(done.status).toBe(200);
+    const shifts = await prisma.shift.findMany({ include: { assignments: true } });
+    expect(shifts).toHaveLength(1);
+    expect(shifts[0]).toMatchObject({ tagId: morning.id, requiredStaffCount: 2 });
+    expect(shifts[0]?.assignments).toHaveLength(2);
+
+    // Unknown shift types cannot be created from an import.
+    const unknown = await upload(`date,shift,email\n${DAY},Night,${alice.email}\n`, 'p.csv', {
+      createMissing: 'true',
+    });
+    expect(unknown.status).toBe(422);
   });
 
   it('is admin only', async () => {

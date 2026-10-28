@@ -4,11 +4,12 @@ import {
   timeOfDaySchema,
   type AssignmentImportResult,
   type AssignmentImportRowError,
+  type MissingShiftSlot,
 } from '@rx/shared';
 import { AppError, unprocessable } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { headerKey, readSpreadsheet } from '../../lib/spreadsheet';
-import { formatShiftWindow, localRange, overlaps, toLocalParts } from '../../lib/time';
+import { formatShiftWindow, localRange, overlaps, shiftWindow, toLocalParts } from '../../lib/time';
 import { batchAssignments } from './shifts.service';
 
 const MAX_IMPORT_ROWS = 2000;
@@ -50,12 +51,17 @@ interface ParsedRow {
  * (YYYY-MM-DD), shift (the shift tag name), email and optional startTime
  * (HH:MM, only needed when a tag has several shifts on one day). All-or-nothing:
  * if any row is invalid the response lists every problem and nothing is saved.
+ *
+ * A row whose shift does not exist yet is an error, but the result lists those
+ * slots in `missingShifts`; with `createMissing` they are created from the
+ * shift type's default times and headcount, then filled.
  */
 export async function importAssignments(
   buffer: Buffer,
   filename: string,
   dryRun: boolean,
   notify: boolean,
+  createMissing = false,
 ): Promise<AssignmentImportResult> {
   const raw = await readSpreadsheet(buffer, filename, normalizeHeader);
   if (raw.length === 0) throw unprocessable('The file has no assignment rows');
@@ -99,6 +105,8 @@ export async function importAssignments(
         include: { tag: true, assignments: true },
       })
     : [];
+  const tags = await prisma.shiftTag.findMany();
+  const tagByName = new Map(tags.map((t) => [t.name.toLowerCase(), t]));
   const users = await prisma.user.findMany({ where: { email: { in: rows.map((r) => r.email) } } });
   const userByEmail = new Map(users.map((u) => [u.email, u]));
 
@@ -111,6 +119,41 @@ export async function importAssignments(
 
   const fail = (r: ParsedRow, message: string) =>
     errors.push({ row: r.row, email: r.email, messages: [message] });
+
+  // Slots that do not exist yet: reported, or (createMissing) planned as new shifts.
+  const missingSlots = new Map<string, MissingShiftSlot>();
+  const planned = new Map<string, ShiftRow>();
+  const isPlanned = (shift: ShiftRow) => shift.id.startsWith('new:');
+  const planShift = (r: ParsedRow): ShiftRow | null => {
+    const tag = tagByName.get(r.shift.toLowerCase());
+    if (!tag) return null;
+    const time = r.startTime ?? tag.defaultStartTime;
+    const key = `${r.date}|${tag.id}|${time}`;
+    if (!createMissing) {
+      missingSlots.set(key, { date: r.date, shift: tag.name, startTime: time });
+      return null;
+    }
+    let shift = planned.get(key);
+    if (!shift) {
+      const { start, end } = shiftWindow(r.date, time, tag.defaultEndTime);
+      const now = new Date();
+      shift = {
+        id: `new:${key}`,
+        tagId: tag.id,
+        startTime: start,
+        endTime: end,
+        requiredStaffCount: tag.defaultRequiredStaff,
+        recurrenceGroupId: null,
+        notes: null,
+        createdAt: now,
+        updatedAt: now,
+        tag,
+        assignments: [],
+      };
+      planned.set(key, shift);
+    }
+    return shift;
+  };
 
   const pending: { row: ParsedRow; shift: ShiftRow; userId: string }[] = [];
   const firstRowFor = new Map<string, number>();
@@ -129,15 +172,15 @@ export async function importAssignments(
     const candidates = (shiftsByKey.get(`${r.date}|${r.shift.toLowerCase()}`) ?? []).filter(
       (s) => r.startTime === undefined || toLocalParts(s.startTime).time === r.startTime,
     );
-    if (candidates.length === 0) {
-      fail(r, `No "${r.shift}" shift on ${r.date}${r.startTime ? ` at ${r.startTime}` : ''}`);
-      continue;
-    }
     if (candidates.length > 1) {
       fail(r, `Several "${r.shift}" shifts on ${r.date}; fill in the startTime column`);
       continue;
     }
-    const shift = candidates[0] as ShiftRow;
+    const shift = candidates[0] ?? planShift(r);
+    if (!shift) {
+      fail(r, `No "${r.shift}" shift on ${r.date}${r.startTime ? ` at ${r.startTime}` : ''}`);
+      continue;
+    }
     const key = `${shift.id}:${user.id}`;
     const firstRow = firstRowFor.get(key);
     if (firstRow !== undefined) {
@@ -194,17 +237,48 @@ export async function importAssignments(
     totalRows: raw.length,
     assigned: accepted.length,
     alreadyAssigned,
+    createdShifts: new Set(accepted.filter((a) => isPlanned(a.shift)).map((a) => a.shift.id)).size,
+    missingShifts: [...missingSlots.values()].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
+    ),
     errors: errors.sort((a, b) => a.row - b.row),
   };
   if (result.errors.length > 0) {
     throw new AppError(422, 'IMPORT_INVALID', 'The file has errors; nothing was imported', result);
   }
   if (!dryRun && accepted.length > 0) {
-    await batchAssignments({
-      assign: accepted.map(({ shift, userId }) => ({ shiftId: shift.id, userId })),
-      unassign: [],
-      notify,
-    });
+    // Create the missing shifts first and swap their placeholder ids for the real ones.
+    const realId = new Map<string, string>();
+    const usedPlanned = new Map(
+      accepted.filter((a) => isPlanned(a.shift)).map((a) => [a.shift.id, a.shift]),
+    );
+    for (const [placeholder, shift] of usedPlanned) {
+      const created = await prisma.shift.create({
+        data: {
+          tagId: shift.tagId,
+          startTime: shift.startTime,
+          endTime: shift.endTime,
+          requiredStaffCount: shift.requiredStaffCount,
+        },
+      });
+      realId.set(placeholder, created.id);
+    }
+    try {
+      await batchAssignments({
+        assign: accepted.map(({ shift, userId }) => ({
+          shiftId: realId.get(shift.id) ?? shift.id,
+          userId,
+        })),
+        unassign: [],
+        notify,
+      });
+    } catch (error) {
+      // Do not leave empty shifts behind when the assignment step fails.
+      if (realId.size > 0) {
+        await prisma.shift.deleteMany({ where: { id: { in: [...realId.values()] } } });
+      }
+      throw error;
+    }
   }
   return result;
 }
