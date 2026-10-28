@@ -15,5 +15,6 @@ export default defineConfig({
     // Read lazily (not via env()) so `prisma generate` works without a database,
     // e.g. during `npm install` in CI. Migrate/Studio fail clearly if it is unset.
     url: process.env.DATABASE_URL ?? '',
+    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? '',
   },
 });
