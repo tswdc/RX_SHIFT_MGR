@@ -13,7 +13,7 @@ import { Card } from '@/components/ui/card';
 import { CheckboxRow, Field, Input, Select } from '@/components/ui/form';
 import { EmptyState, ErrorNotice, Spinner } from '@/components/ui/misc';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
-import { api, apiDownload, apiRequest, errorMessage } from '@/lib/api';
+import { ApiError, api, apiDownload, apiRequest, errorMessage } from '@/lib/api';
 import { SCHEDULE_KEYS, useApiMutation } from '@/lib/mutations';
 import { useMe, usePersonnel } from '@/lib/queries';
 
@@ -386,22 +386,35 @@ function ImportSheet({
   const [dryRunFirst, setDryRunFirst] = useState(true);
 
   const upload = useApiMutation(
-    (dryRun: boolean) => {
+    async (dryRun: boolean) => {
       const form = new FormData();
       if (file) form.append('file', file);
-      return apiRequest<PersonnelImportResult>('/personnel/import', {
-        method: 'POST',
-        body: form,
-        query: { dryRun },
-      });
+      try {
+        return await apiRequest<PersonnelImportResult>('/personnel/import', {
+          method: 'POST',
+          body: form,
+          query: { dryRun },
+        });
+      } catch (error) {
+        // A rejected file carries the per-row problems; show them instead of a bare toast.
+        if (error instanceof ApiError && error.code === 'IMPORT_INVALID') {
+          return error.details as PersonnelImportResult;
+        }
+        throw error;
+      }
     },
     {
       invalidate: ['personnel', 'coworkers'],
       success: (r) =>
-        r.dryRun
-          ? `Checked ${r.totalRows} rows: ${r.errors.length} with errors`
-          : `Imported: ${r.created} added, ${r.updated} updated, ${r.unchanged} unchanged`,
-      onSuccess: setResult,
+        r.errors.length > 0
+          ? ''
+          : r.dryRun
+            ? `Checked ${r.totalRows} rows: no problems`
+            : `Imported: ${r.created} added, ${r.updated} updated, ${r.unchanged} unchanged`,
+      onSuccess: (r) => {
+        setResult(r);
+        if (r.errors.length > 0) toast.error(`${r.errors.length} row(s) need fixing`);
+      },
     },
   );
 
@@ -422,7 +435,7 @@ function ImportSheet({
       footer={
         result?.dryRun && result.errors.length === 0 ? (
           <Button disabled={upload.isPending} onClick={() => upload.mutate(false)}>
-            Import {result.totalRows} rows
+            Import {result.rows.length} {result.rows.length === 1 ? 'row' : 'rows'}
           </Button>
         ) : (
           <Button disabled={!file || upload.isPending} onClick={() => upload.mutate(dryRunFirst)}>
@@ -464,24 +477,79 @@ function ImportSheet({
         {result && (
           <div className="flex flex-col gap-2 rounded-xl border p-3 text-sm">
             <p className="font-medium">
-              {result.dryRun ? 'Dry run: nothing saved yet' : 'Import complete'} ·{' '}
-              {result.totalRows} rows
+              {result.errors.length > 0
+                ? 'Nothing imported'
+                : result.dryRun
+                  ? 'Dry run: nothing saved yet'
+                  : 'Import complete'}{' '}
+              · {result.totalRows} rows
             </p>
             <p>
               {result.created} new, {result.updated} updated, {result.unchanged} unchanged
+              {result.errors.length > 0 && `, ${result.errors.length} with errors`}
             </p>
             {result.errors.length > 0 && (
-              <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-                {result.errors.map((err) => (
-                  <li
-                    key={err.row}
-                    className="rounded-lg bg-destructive/5 px-2 py-1 text-destructive"
-                  >
-                    Row {err.row}
-                    {err.email ? ` (${err.email})` : ''}: {err.messages.join('; ')}
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-col gap-1">
+                <p className="font-medium text-destructive">Errors (fix these and re-upload)</p>
+                <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                  {result.errors.map((err) => (
+                    <li
+                      key={`${err.row}-${err.messages.join()}`}
+                      className="rounded-lg bg-destructive/5 px-2 py-1 text-destructive"
+                    >
+                      <span className="font-medium">
+                        Row {err.row}
+                        {err.email ? ` (${err.email})` : ''}
+                      </span>
+                      <ul className="list-disc pl-5">
+                        {err.messages.map((message) => (
+                          <li key={message}>{message}</li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {result.rows.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <p className="font-medium">
+                  {result.errors.length > 0 ? 'Valid rows' : 'Rows to import'} ({result.rows.length}
+                  )
+                </p>
+                <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+                  {result.rows.map((row) => (
+                    <li key={row.row} className="rounded-lg bg-muted/50 px-2 py-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 truncate">
+                          <span className="text-muted-foreground">#{row.row}</span> {row.fullName}{' '}
+                          <span className="text-muted-foreground">({row.email})</span>
+                        </span>
+                        <Badge
+                          variant={
+                            row.action === 'create'
+                              ? 'full'
+                              : row.action === 'update'
+                                ? 'warning'
+                                : 'outline'
+                          }
+                        >
+                          {row.action === 'create'
+                            ? 'New'
+                            : row.action === 'update'
+                              ? 'Update'
+                              : 'No change'}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {row.role}
+                        {row.worksShifts && row.role === 'ADMIN' ? ' · works shifts' : ''}
+                        {row.changes?.length ? ` · ${row.changes.join('; ')}` : ''}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         )}

@@ -1,5 +1,6 @@
 import {
   personnelImportRowSchema,
+  type PersonnelImportPreviewRow,
   type PersonnelImportResult,
   type PersonnelImportRow,
   type PersonnelImportRowError,
@@ -135,12 +136,36 @@ export async function importPersonnel(
         }
       }
 
+      const preview: PersonnelImportPreviewRow[] = rows.map((row) => {
+        const user = byEmail.get(row.email);
+        const base = {
+          row: row.row,
+          email: row.email,
+          fullName: row.fullName,
+          role: row.role,
+          worksShifts: worksShiftsFor(row, user?.worksShifts),
+        };
+        if (!user) return { ...base, action: 'create' };
+        const changes: string[] = [];
+        if (user.fullName !== row.fullName)
+          changes.push(`name: ${user.fullName} → ${row.fullName}`);
+        if (user.role !== row.role) changes.push(`role: ${user.role} → ${row.role}`);
+        if (user.worksShifts !== base.worksShifts)
+          changes.push(
+            `works shifts: ${user.worksShifts ? 'yes' : 'no'} → ${base.worksShifts ? 'yes' : 'no'}`,
+          );
+        return changes.length > 0
+          ? { ...base, action: 'update', changes }
+          : { ...base, action: 'unchanged' };
+      });
+
       const result: PersonnelImportResult = {
         dryRun,
         totalRows,
         created: toCreate.length,
         updated: toUpdate.length,
         unchanged: rows.length - toCreate.length - toUpdate.length,
+        rows: preview,
         errors: errors.sort((a, b) => a.row - b.row),
       };
 
