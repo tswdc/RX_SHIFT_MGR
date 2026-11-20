@@ -1,10 +1,9 @@
-import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Info, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { useMe, useSwaps } from '@/lib/queries';
 import { cn } from '@/lib/utils';
-import { DeveloperCredit } from './DeveloperCredit';
 import { MailConnectionBanner } from './MailConnectionBanner';
 import { NAV_ITEMS } from './nav';
 
@@ -102,6 +101,20 @@ export function AppShell() {
               </div>
             </div>
           )}
+          <NavLink
+            to="/about"
+            title={collapsed ? 'เกี่ยวกับ' : undefined}
+            className={({ isActive }) =>
+              cn(
+                'flex min-h-tap items-center gap-3 rounded-lg px-3 text-sm hover:bg-accent',
+                isActive && 'bg-primary/10 text-primary',
+                collapsed && 'justify-center px-0',
+              )
+            }
+          >
+            <Info className="size-5" />
+            {!collapsed && 'เกี่ยวกับ'}
+          </NavLink>
           <button
             type="button"
             onClick={() => void signOut()}
@@ -139,20 +152,28 @@ export function AppShell() {
             <img src="/icons/icon.svg" alt="" className="size-8" />
             <span className="font-semibold">RX Shifts</span>
           </div>
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="grid size-tap place-items-center rounded-lg hover:bg-accent"
-            aria-label="ออกจากระบบ"
-          >
-            <LogOut className="size-5" />
-          </button>
+          <div className="flex items-center">
+            <NavLink
+              to="/about"
+              className="grid size-tap place-items-center rounded-lg hover:bg-accent"
+              aria-label="เกี่ยวกับ"
+            >
+              <Info className="size-5" />
+            </NavLink>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="grid size-tap place-items-center rounded-lg hover:bg-accent"
+              aria-label="ออกจากระบบ"
+            >
+              <LogOut className="size-5" />
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6">
           <MailConnectionBanner />
           <Outlet />
-          <DeveloperCredit className="mt-8 text-center" />
         </main>
 
         {/* Mobile bottom navigation */}

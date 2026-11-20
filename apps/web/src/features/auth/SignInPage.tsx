@@ -1,6 +1,5 @@
 import { ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DeveloperCredit } from '@/components/layout/DeveloperCredit';
 import { useAuth } from '@/lib/auth';
 import { signInError } from '@/lib/msal';
 
@@ -27,7 +26,6 @@ export function SignInPage() {
       <p className="max-w-xs text-xs text-muted-foreground">
         ใช้บัญชีที่ทำงานของคุณ เฉพาะบุคลากรในรายชื่อเภสัชกรเท่านั้นที่เข้าสู่ระบบได้
       </p>
-      <DeveloperCredit className="mt-4" />
     </main>
   );
 }
