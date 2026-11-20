@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { SwapStatus } from '../domain';
 
-export const SWAP_LOCKED_MESSAGE =
-  'เวรที่แลกไปแล้วหนึ่งครั้งไม่สามารถแลกซ้ำได้';
+/** Shown when someone has used all their swaps for the month. `who` is a name, or null for the viewer. */
+export const swapLimitMessage = (limit: number, who: string | null = null): string =>
+  `${who ?? 'คุณ'}แลกเวรครบ ${limit} ครั้งในเดือนนี้แล้ว`;
 export const SWAP_CANCELLED_MESSAGE = 'ผู้ขอได้ยกเลิกคำขอแลกเวรนี้แล้ว';
 
 export const createSwapSchema = z.object({

@@ -151,16 +151,17 @@ model Shift {
 /// - a pharmacist cannot hold two time-overlapping assignments (deferred
 ///   constraint trigger, checked at commit so a two-row swap can pass through
 ///   an intermediate state);
-/// - once isSwapped is true it can never be reset, and the assignee of a
-///   swapped assignment can never change again (one-level swap lock, trigger).
+/// - once isSwapped is true it can never be reset, and every change of assignee
+///   on a swapped assignment must record the previous one in swappedFromUserId
+///   (trigger). A swapped assignment may be swapped again; the limit is per person.
 model ShiftAssignment {
   id                String   @id @default(uuid()) @db.Uuid
   shiftId           String   @db.Uuid
   userId            String   @db.Uuid
-  /// Set on both assignments when a swap is accepted; a swapped assignment can
-  /// never be swapped again.
+  /// Set on both assignments when a swap is accepted (it has changed hands at
+  /// least once). It does not block further swaps.
   isSwapped         Boolean  @default(false)
-  /// The original assignee before the swap (audit trail).
+  /// The assignee before the latest swap (audit trail).
   swappedFromUserId String?  @db.Uuid
   /// Set by the reminder worker once the 24-hour reminder email has gone out;
   /// reset to false when the assignee changes through a swap.
