@@ -8,12 +8,18 @@ import { Button } from '@/components/ui/button';
 import { CheckboxRow, Field, Select } from '@/components/ui/form';
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog';
 import { api } from '@/lib/api';
-import { formatShiftDate, formatShiftFull, formatShiftTime, parseISO, toLocalDate } from '@/lib/dates';
+import {
+  formatShiftDate,
+  formatShiftFull,
+  formatShiftTime,
+  parseISO,
+  toLocalDate,
+} from '@/lib/dates';
 import { SCHEDULE_KEYS, useApiMutation } from '@/lib/mutations';
 import { useCoworkers, type Me } from '@/lib/queries';
 import { AdminSwapDialog, type AdminSwapSource } from './AdminSwapDialog';
 import { CapacityBadge } from './CapacityBadge';
-import { SwapLockedBadge } from './SwapLockedBadge';
+import { SwappedBadge } from './SwappedBadge';
 
 interface ShiftDetailsSheetProps {
   shift: ShiftDto | null;
@@ -106,14 +112,14 @@ function ShiftDetailsBody({
                   {a.fullName}
                   {a.userId === meId && <span className="ml-1 text-primary">(คุณ)</span>}
                 </span>
-                {a.isSwapped && <SwapLockedBadge />}
+                {a.isSwapped && <SwappedBadge />}
                 {a.hasPendingSwap && (
                   <Badge variant="warning">
                     <Clock className="size-3" aria-hidden />
                     รอการแลกเวร
                   </Badge>
                 )}
-                {isAdmin && !started && !a.isSwapped && !a.hasPendingSwap && (
+                {isAdmin && !started && !a.hasPendingSwap && (
                   <Button
                     variant="ghost"
                     size="icon"

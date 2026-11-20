@@ -1,5 +1,5 @@
 import type { ShiftDto } from '@rx/shared';
-import { Lock } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import { AvatarStack } from '@/components/ui/avatar-stack';
 import { formatShiftTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -57,9 +57,9 @@ export function ShiftCard({
                   {i > 0 && ', '}
                   {a.fullName}
                   {a.isSwapped && (
-                    <Lock
+                    <ArrowLeftRight
                       className="ml-0.5 inline size-3 text-swap-locked"
-                      aria-label="แลกแล้ว ถูกล็อก"
+                      aria-label="แลกแล้ว"
                     />
                   )}
                 </span>

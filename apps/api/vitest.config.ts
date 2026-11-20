@@ -28,6 +28,8 @@ export default defineConfig({
       APP_TIMEZONE: 'Asia/Bangkok',
       APP_BASE_URL: 'https://rx.example.test',
       CRON_ENABLED: 'false',
+      // Small monthly swap limit so the limit tests stay short.
+      SWAP_MAX_PER_PERSON: '3',
       // Delegated mail on, so swap mail exercises the vault and fallback paths.
       // No test reaches Entra ID: they install fake MSAL adapters and providers.
       GRAPH_DELEGATED_MAIL_ENABLED: 'true',

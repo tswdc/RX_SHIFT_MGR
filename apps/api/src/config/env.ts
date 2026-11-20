@@ -113,6 +113,9 @@ const envSchema = z.object({
   REMINDER_CRON: z.string().default('*/15 * * * *'),
   SWAP_EXPIRY_CRON: z.string().default('*/5 * * * *'),
 
+  /** How many shift swaps one person may complete per calendar month (pharmacy time zone). */
+  SWAP_MAX_PER_PERSON: z.coerce.number().int().min(1).max(100).default(5),
+
   SWAP_ACTION_TOKEN_BYTES: z.coerce.number().int().min(16).max(128).default(32),
 
   /** AES-256-GCM key for UserOAuthToken refresh tokens: 64 hex characters. */
