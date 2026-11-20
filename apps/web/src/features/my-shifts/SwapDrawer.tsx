@@ -86,8 +86,8 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          {chosen.fullName} จะได้รับอีเมลเพื่อยอมรับหรือปฏิเสธ
-          เมื่อยอมรับแล้วทั้งสองเวรจะถูกล็อกและแลกซ้ำอีกไม่ได้
+          {chosen.fullName} จะได้รับอีเมลเพื่อยอมรับหรือปฏิเสธ การแลกที่สำเร็จนับเป็น 1
+          ครั้งในเดือนนี้ของทั้งสองคน
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => setChosen(null)}>
@@ -120,8 +120,8 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
       )}
       {list.length === 0 ? (
         <EmptyState icon={<ArrowLeftRight />} title="ไม่มีเวรที่แลกได้">
-          เวรของเพื่อนร่วมงานที่ถูกล็อก อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง
-          หรือเวลาซ้อนทับกับเวรของคุณ จะไม่แสดงในรายการ
+          เวรของเพื่อนร่วมงานที่อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง เวลาซ้อนทับกับเวรของคุณ
+          หรือเจ้าของเวรแลกครบจำนวนครั้งต่อเดือนแล้ว จะไม่แสดงในรายการ
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">
