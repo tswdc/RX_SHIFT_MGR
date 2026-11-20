@@ -67,8 +67,8 @@ function AdminSwapPicker({ source, onDone }: { source: AdminSwapSource; onDone: 
       <div className="flex flex-col gap-4">
         <div className="rounded-xl border p-3 text-sm">
           <p>
-            <strong>{source.fullName}</strong> ให้เวร <strong>{source.shift.tag.name}</strong> วันที่{' '}
-            {formatShiftFull(source.shift.startTime, source.shift.endTime)} แก่{' '}
+            <strong>{source.fullName}</strong> ให้เวร <strong>{source.shift.tag.name}</strong>{' '}
+            วันที่ {formatShiftFull(source.shift.startTime, source.shift.endTime)} แก่{' '}
             <strong>{chosen.fullName}</strong>
           </p>
           <p className="mt-2">
@@ -77,7 +77,7 @@ function AdminSwapPicker({ source, onDone }: { source: AdminSwapSource; onDone: 
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          การแลกเวรมีผลทันที หลังจากนั้นทั้งสองเวรจะถูกล็อกและแลกซ้ำอีกไม่ได้
+          การแลกเวรมีผลทันที และนับเป็นการแลก 1 ครั้งในเดือนนี้ของเภสัชกรทั้งสองคน
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => setChosen(null)}>
@@ -94,7 +94,8 @@ function AdminSwapPicker({ source, onDone }: { source: AdminSwapSource; onDone: 
   if (options.data.options.length === 0) {
     return (
       <EmptyState icon={<ArrowLeftRight />} title="ไม่มีเวรที่แลกได้">
-        เวรที่ถูกล็อก อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง หรือเวลาซ้อนทับกัน จะไม่แสดงในรายการ
+        เวรที่อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง เวลาซ้อนทับกัน
+        หรือเจ้าของเวรแลกครบจำนวนครั้งต่อเดือนแล้ว จะไม่แสดงในรายการ
       </EmptyState>
     );
   }
