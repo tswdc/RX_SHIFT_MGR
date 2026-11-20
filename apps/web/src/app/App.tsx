@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { Spinner } from '@/components/ui/misc';
+import { AboutPage } from '@/features/about/AboutPage';
 import { AccessDenied, SignInPage } from '@/features/auth/SignInPage';
 import { TermsGate } from '@/features/auth/TermsGate';
 import { MyShiftsPage } from '@/features/my-shifts/MyShiftsPage';
@@ -77,6 +78,7 @@ function RosterGate() {
           path="swaps"
           element={worksShifts ? <SwapsPage /> : <Navigate to="/schedule" replace />}
         />
+        <Route path="about" element={<AboutPage />} />
         <Route path="summary" element={<SummaryPage />} />
         <Route
           path="admin"
