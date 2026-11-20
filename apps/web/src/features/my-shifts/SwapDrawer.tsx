@@ -1,7 +1,6 @@
-import { SWAP_LOCKED_MESSAGE, type MyAssignmentDto, type SwapOptionDto } from '@rx/shared';
+import { type MyAssignmentDto, type SwapOptionDto } from '@rx/shared';
 import { ArrowLeftRight, Search } from 'lucide-react';
 import { useState } from 'react';
-import { SwapLockedBadge } from '@/components/shifts/SwapLockedBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/form';
 import { EmptyState, ErrorNotice, Spinner } from '@/components/ui/misc';
@@ -58,19 +57,9 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
     },
   );
 
-  if (assignment.isSwapped) {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <SwapLockedBadge />
-        <p className="text-sm">{SWAP_LOCKED_MESSAGE}</p>
-      </div>
-    );
-  }
   if (!assignment.canSwap)
     return (
-      <ErrorNotice
-        message={assignment.swapBlockedReason ?? 'ไม่สามารถแลกเวรนี้ได้ในขณะนี้'}
-      />
+      <ErrorNotice message={assignment.swapBlockedReason ?? 'ไม่สามารถแลกเวรนี้ได้ในขณะนี้'} />
     );
   if (options.isPending) return <Spinner />;
   if (options.error) return <ErrorNotice message={errorMessage(options.error)} />;
@@ -97,7 +86,8 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          {chosen.fullName} จะได้รับอีเมลเพื่อยอมรับหรือปฏิเสธ เมื่อยอมรับแล้วทั้งสองเวรจะถูกล็อกและแลกซ้ำอีกไม่ได้
+          {chosen.fullName} จะได้รับอีเมลเพื่อยอมรับหรือปฏิเสธ
+          เมื่อยอมรับแล้วทั้งสองเวรจะถูกล็อกและแลกซ้ำอีกไม่ได้
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => setChosen(null)}>
@@ -130,7 +120,8 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
       )}
       {list.length === 0 ? (
         <EmptyState icon={<ArrowLeftRight />} title="ไม่มีเวรที่แลกได้">
-          เวรของเพื่อนร่วมงานที่ถูกล็อก อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง หรือเวลาซ้อนทับกับเวรของคุณ จะไม่แสดงในรายการ
+          เวรของเพื่อนร่วมงานที่ถูกล็อก อยู่ระหว่างรอดำเนินการ เริ่มภายใน 24 ชั่วโมง
+          หรือเวลาซ้อนทับกับเวรของคุณ จะไม่แสดงในรายการ
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">
