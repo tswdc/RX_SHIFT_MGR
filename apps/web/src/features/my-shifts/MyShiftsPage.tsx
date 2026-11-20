@@ -3,7 +3,7 @@ import { ArrowLeftRight, CalendarCheck, CalendarDays, Clock, List, Send } from '
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CapacityBadge } from '@/components/shifts/CapacityBadge';
-import { SwapLockedBadge } from '@/components/shifts/SwapLockedBadge';
+import { SwappedBadge } from '@/components/shifts/SwappedBadge';
 import { SwapRequestCard } from '@/components/swaps/SwapRequestCard';
 import { AvatarStack } from '@/components/ui/avatar-stack';
 import { Badge } from '@/components/ui/badge';
@@ -57,7 +57,11 @@ export function MyShiftsPage() {
         </EmptyState>
       ) : (
         <>
-          <div className="mb-4 inline-flex rounded-md border p-0.5" role="group" aria-label="มุมมอง">
+          <div
+            className="mb-4 inline-flex rounded-md border p-0.5"
+            role="group"
+            aria-label="มุมมอง"
+          >
             <Button
               size="sm"
               variant={view === 'list' ? 'default' : 'ghost'}
@@ -160,19 +164,8 @@ function AssignmentCard({
       )}
 
       <div className="mt-auto flex flex-wrap items-center gap-2">
-        {assignment.isSwapped ? (
-          <>
-            <SwapLockedBadge />
-            <Button
-              variant="outline"
-              disabled
-              className="ml-auto"
-              title="เวรที่แลกไปแล้วหนึ่งครั้งไม่สามารถแลกซ้ำได้"
-            >
-              <ArrowLeftRight /> แลกเวร
-            </Button>
-          </>
-        ) : assignment.pendingSwapRequestId ? (
+        {assignment.isSwapped && <SwappedBadge />}
+        {assignment.pendingSwapRequestId ? (
           <Badge variant="warning">
             <Clock className="size-3" aria-hidden /> รอการแลกเวร
           </Badge>

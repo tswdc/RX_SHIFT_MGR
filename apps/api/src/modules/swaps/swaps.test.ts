@@ -1,5 +1,6 @@
-import { SWAP_CANCELLED_MESSAGE, SWAP_LOCKED_MESSAGE } from '@rx/shared';
+import { SWAP_CANCELLED_MESSAGE, swapLimitMessage } from '@rx/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { env } from '../../config/env';
 import { testOutbox } from '../../emails/mailer';
 import { prisma } from '../../lib/prisma';
 import {
@@ -77,7 +78,7 @@ describe('creating a swap request', () => {
     expect((await request(carol, mine.id, theirs.id)).status).toBe(403);
   });
 
-  it('rejects swapped (locked) assignments with HTTP 400', async () => {
+  it('allows swapping an assignment that was swapped before', async () => {
     const { mine, theirs } = await setup();
     // Simulate an earlier accepted swap: Carol handed this shift to Bob.
     await prisma.shiftAssignment.update({ where: { id: theirs.id }, data: { userId: carol.id } });
@@ -85,9 +86,7 @@ describe('creating a swap request', () => {
       where: { id: theirs.id },
       data: { userId: bob.id, isSwapped: true, swappedFromUserId: carol.id },
     });
-    const res = await request(alice, mine.id, theirs.id);
-    expect(res.status).toBe(400);
-    expect(res.body.error.message).toBe(SWAP_LOCKED_MESSAGE);
+    expect((await request(alice, mine.id, theirs.id)).status).toBe(201);
   });
 
   it('allows only one pending request per assignment, on either side', async () => {
@@ -202,7 +201,7 @@ describe('accepting', () => {
         .sort(),
     ).toEqual([alice.email, bob.email].sort());
 
-    // The link is now dead, and neither assignment can be swapped again.
+    // The link is now dead, but a swapped shift can be swapped again.
     expect(
       (
         await api()
@@ -211,17 +210,11 @@ describe('accepting', () => {
       ).status,
     ).toBe(409);
     const c = await assign((await createShift(tagId, 200)).id, carol.id);
-    const second = await request(alice, theirs.id, c.id);
-    expect(second.status).toBe(400);
-    expect(second.body.error.message).toBe(SWAP_LOCKED_MESSAGE);
+    expect((await request(alice, theirs.id, c.id)).status).toBe(201);
 
-    const mineList = await api().get('/api/assignments/me').set('Authorization', alice.auth);
-    const locked = mineList.body.find((x: { id: string }) => x.id === theirs.id);
-    expect(locked).toMatchObject({
-      isSwapped: true,
-      canSwap: false,
-      swapBlockedReason: SWAP_LOCKED_MESSAGE,
-    });
+    const mineList = await api().get('/api/assignments/me').set('Authorization', bob.auth);
+    const swapped = mineList.body.find((x: { id: string }) => x.id === mine.id);
+    expect(swapped).toMatchObject({ isSwapped: true, canSwap: true, swapBlockedReason: null });
   });
 
   it('lets the signed-in target accept, but nobody else', async () => {
@@ -428,5 +421,90 @@ describe('admin-arranged swaps', () => {
       .query({ assignmentId: mine.id })
       .set('Authorization', carol.auth);
     expect(other.status).toBe(404);
+  });
+});
+
+describe('monthly swap limit', () => {
+  /** Alice and Bob exchange two fresh shifts and the target accepts. */
+  async function completeSwap(index: number) {
+    const a = await assign((await createShift(tagId, 100 + index * 200)).id, alice.id);
+    const b = await assign((await createShift(tagId, 200 + index * 200)).id, bob.id);
+    const created = await request(alice, a.id, b.id);
+    expect(created.status).toBe(201);
+    const accepted = await api()
+      .post(`/api/swaps/${created.body.id}/accept`)
+      .set('Authorization', bob.auth);
+    expect(accepted.status).toBe(200);
+  }
+
+  async function reachLimit() {
+    for (let i = 0; i < env.SWAP_MAX_PER_PERSON; i += 1) await completeSwap(i);
+  }
+
+  it('blocks new requests once either person has used the limit', async () => {
+    await reachLimit();
+    const c = await assign((await createShift(tagId, 2000)).id, carol.id);
+    const mine = await assign((await createShift(tagId, 2200)).id, alice.id);
+    const bobs = await assign((await createShift(tagId, 2400)).id, bob.id);
+
+    const fromAlice = await request(alice, mine.id, c.id);
+    expect(fromAlice.status).toBe(400);
+    expect(fromAlice.body.error.message).toBe(swapLimitMessage(env.SWAP_MAX_PER_PERSON, 'Alice'));
+
+    // Carol is under the limit, but the person she asks is not.
+    const towardsBob = await request(carol, c.id, bobs.id);
+    expect(towardsBob.status).toBe(400);
+    expect(towardsBob.body.error.message).toBe(swapLimitMessage(env.SWAP_MAX_PER_PERSON, 'Bob'));
+  });
+
+  it('shows the limit in my assignments and removes capped people from the options', async () => {
+    await reachLimit();
+    const c = await assign((await createShift(tagId, 2000)).id, carol.id);
+    const mine = await assign((await createShift(tagId, 2200)).id, alice.id);
+
+    const list = await api().get('/api/assignments/me').set('Authorization', alice.auth);
+    const row = list.body.find((x: { id: string }) => x.id === mine.id);
+    expect(row).toMatchObject({
+      canSwap: false,
+      swapBlockedReason: swapLimitMessage(env.SWAP_MAX_PER_PERSON),
+    });
+    const options = await api()
+      .get('/api/swaps/options')
+      .query({ assignmentId: mine.id })
+      .set('Authorization', alice.auth);
+    expect(options.body.blockedReason).toBe(swapLimitMessage(env.SWAP_MAX_PER_PERSON));
+
+    // Carol's own options leave out Bob, who is at the limit.
+    const carolOptions = await api()
+      .get('/api/swaps/options')
+      .query({ assignmentId: c.id })
+      .set('Authorization', carol.auth);
+    const owners = carolOptions.body.options.map((o: { fullName: string }) => o.fullName);
+    expect(owners).not.toContain('Bob');
+    expect(owners).not.toContain('Alice');
+  });
+
+  it('only counts swaps accepted this month', async () => {
+    await reachLimit();
+    await prisma.shiftSwapRequest.updateMany({
+      where: { status: 'ACCEPTED' },
+      data: { respondedAt: new Date(Date.now() - 40 * 86_400_000) },
+    });
+    const c = await assign((await createShift(tagId, 2000)).id, carol.id);
+    const mine = await assign((await createShift(tagId, 2200)).id, alice.id);
+    expect((await request(alice, mine.id, c.id)).status).toBe(201);
+  });
+
+  it('re-checks the limit when the target accepts', async () => {
+    const mine = await assign((await createShift(tagId, 2200)).id, alice.id);
+    const c = await assign((await createShift(tagId, 2400)).id, carol.id);
+    const pending = await request(alice, mine.id, c.id);
+    expect(pending.status).toBe(201);
+    await reachLimit(); // Alice and Bob now swap up to the limit while this is pending
+    const res = await api()
+      .post(`/api/swaps/${pending.body.id}/accept`)
+      .set('Authorization', carol.auth);
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe(swapLimitMessage(env.SWAP_MAX_PER_PERSON, 'Alice'));
   });
 });

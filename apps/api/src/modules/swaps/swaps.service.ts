@@ -1,7 +1,7 @@
 import {
   SWAP_CANCELLED_MESSAGE,
-  SWAP_LOCKED_MESSAGE,
   SWAP_MIN_LEAD_TIME_MS,
+  swapLimitMessage,
   type MyAssignmentDto,
   type SwapLinkViewDto,
   type SwapOptionDto,
@@ -19,9 +19,16 @@ import {
   swapRequestEmail,
   type ShiftInfo,
 } from '../../emails/templates';
+import { env } from '../../config/env';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
-import { formatShiftWindow, overlaps } from '../../lib/time';
+import {
+  addLocalDays,
+  formatShiftWindow,
+  overlaps,
+  todayLocal,
+  zonedInstant,
+} from '../../lib/time';
 import { generateActionToken, tokenMatches } from '../../lib/tokens';
 import type { Prisma } from '../../generated/prisma/client';
 import {
@@ -131,13 +138,44 @@ function statusMessage(status: SwapStatus): string | null {
 const swapDeadline = (a: { startTime: Date }, b: { startTime: Date }): Date =>
   new Date(Math.min(a.startTime.getTime(), b.startTime.getTime()) - SWAP_MIN_LEAD_TIME_MS);
 
+/** The current calendar month in the pharmacy time zone, as [start, end) instants. */
+function swapMonth(): { start: Date; end: Date } {
+  const monthStart = `${todayLocal().slice(0, 7)}-01`;
+  const nextMonth = `${addLocalDays(monthStart, 32).slice(0, 7)}-01`;
+  return { start: zonedInstant(monthStart, '00:00'), end: zonedInstant(nextMonth, '00:00') };
+}
+
+/**
+ * Completed swaps per person this month. A swap counts for both people in it
+ * (requester and target), whoever accepted it, and admin swaps count too.
+ */
+async function swapsUsedThisMonth(db: Db, userIds: string[]): Promise<Map<string, number>> {
+  const { start, end } = swapMonth();
+  const swaps = await db.shiftSwapRequest.findMany({
+    where: {
+      status: 'ACCEPTED',
+      respondedAt: { gte: start, lt: end },
+      OR: [{ requesterId: { in: userIds } }, { targetUserId: { in: userIds } }],
+    },
+    select: { requesterId: true, targetUserId: true },
+  });
+  const used = new Map<string, number>(userIds.map((id) => [id, 0]));
+  for (const { requesterId, targetUserId } of swaps) {
+    for (const id of [requesterId, targetUserId]) {
+      if (used.has(id)) used.set(id, (used.get(id) ?? 0) + 1);
+    }
+  }
+  return used;
+}
+
 /** Why an assignment cannot be offered for a swap right now, or null if it can. */
 function swapBlockedReason(
-  assignment: { isSwapped: boolean; shift: { startTime: Date } },
+  assignment: { shift: { startTime: Date } },
   hasPendingSwap: boolean,
   now: Date,
+  limitReached = false,
 ): string | null {
-  if (assignment.isSwapped) return SWAP_LOCKED_MESSAGE;
+  if (limitReached) return swapLimitMessage(env.SWAP_MAX_PER_PERSON);
   if (hasPendingSwap) return 'This shift already has a pending swap request';
   if (assignment.shift.startTime.getTime() - SWAP_MIN_LEAD_TIME_MS < now.getTime()) {
     return 'Swaps must be arranged at least 24 hours before the shift starts';
@@ -159,12 +197,18 @@ async function assertSwapAllowed(
   if (mine.shiftId === theirs.shiftId) throw badRequest('A swap must involve two different shifts');
   if (mine.userId === theirs.userId) throw badRequest('You cannot swap a shift with yourself');
 
-  // One-level swap limit.
-  if (mine.isSwapped || theirs.isSwapped) throw badRequest(SWAP_LOCKED_MESSAGE);
-
   if (!mine.user.isActive || !theirs.user.isActive)
     throw badRequest('Both pharmacists must be active');
   if (!theirs.user.worksShifts) throw badRequest('Shifts can only be swapped with pharmacists');
+
+  // Monthly limit, for both people.
+  const used = await swapsUsedThisMonth(db, [mine.userId, theirs.userId]);
+  if ((used.get(mine.userId) ?? 0) >= env.SWAP_MAX_PER_PERSON) {
+    throw badRequest(swapLimitMessage(env.SWAP_MAX_PER_PERSON, mine.user.fullName));
+  }
+  if ((used.get(theirs.userId) ?? 0) >= env.SWAP_MAX_PER_PERSON) {
+    throw badRequest(swapLimitMessage(env.SWAP_MAX_PER_PERSON, theirs.user.fullName));
+  }
 
   // 24-hour rule, measured from the earlier of the two shifts.
   if (now > swapDeadline(mine.shift, theirs.shift)) {
@@ -737,7 +781,13 @@ export async function listSwapOptions(
   const userId = mine.userId;
 
   const pendingMine = await pendingSwapAssignmentIds(prisma, [mine.id]);
-  const blockedReason = swapBlockedReason(mine, pendingMine.has(mine.id), now);
+  const myUsed = (await swapsUsedThisMonth(prisma, [userId])).get(userId) ?? 0;
+  const blockedReason = swapBlockedReason(
+    mine,
+    pendingMine.has(mine.id),
+    now,
+    myUsed >= env.SWAP_MAX_PER_PERSON,
+  );
   if (blockedReason) return { blockedReason, options: [] };
 
   const earliestStart = new Date(now.getTime() + SWAP_MIN_LEAD_TIME_MS);
@@ -745,7 +795,6 @@ export async function listSwapOptions(
   const candidates = await prisma.shiftAssignment.findMany({
     where: {
       userId: { not: userId },
-      isSwapped: false,
       shiftId: { not: mine.shiftId },
       user: { isActive: true, worksShifts: true },
       shift: { startTime: { gte: earliestStart, lte: horizon } },
@@ -758,9 +807,18 @@ export async function listSwapOptions(
   });
   if (candidates.length === 0) return { blockedReason: null, options: [] };
 
+  // People who have used up their swaps this month can't take part either.
+  const candidateUsed = await swapsUsedThisMonth(prisma, [
+    ...new Set(candidates.map((c) => c.userId)),
+  ]);
+  const withCapacity = candidates.filter(
+    (c) => (candidateUsed.get(c.userId) ?? 0) < env.SWAP_MAX_PER_PERSON,
+  );
+  if (withCapacity.length === 0) return { blockedReason: null, options: [] };
+
   const pending = await pendingSwapAssignmentIds(
     prisma,
-    candidates.map((c) => c.id),
+    withCapacity.map((c) => c.id),
   );
   const myShiftUsers = new Set(
     (
@@ -772,7 +830,7 @@ export async function listSwapOptions(
   );
 
   // Every assignment of me and the candidates near the relevant window, for overlap checks.
-  const userIds = [userId, ...new Set(candidates.map((c) => c.userId))];
+  const userIds = [userId, ...new Set(withCapacity.map((c) => c.userId))];
   const windowStart = new Date(
     Math.min(mine.shift.startTime.getTime(), earliestStart.getTime()) - 86_400_000,
   );
@@ -793,7 +851,7 @@ export async function listSwapOptions(
       (a) => a.id !== excludeId && overlaps(a.shift.startTime, a.shift.endTime, start, end),
     );
 
-  const options = candidates
+  const options = withCapacity
     .filter(
       (c) =>
         !pending.has(c.id) &&
@@ -850,9 +908,12 @@ export async function listMyAssignments(
     pendingByAssignment.set(p.targetAssignmentId, p.id);
   }
 
+  const limitReached =
+    ((await swapsUsedThisMonth(prisma, [userId])).get(userId) ?? 0) >= env.SWAP_MAX_PER_PERSON;
+
   return assignments.map((a) => {
     const pendingSwapRequestId = pendingByAssignment.get(a.id) ?? null;
-    const reason = swapBlockedReason(a, pendingSwapRequestId !== null, now);
+    const reason = swapBlockedReason(a, pendingSwapRequestId !== null, now, limitReached);
     const { assignments: shiftAssignments, ...shift } = a.shift;
     return {
       id: a.id,

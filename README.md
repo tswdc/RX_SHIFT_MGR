@@ -1,7 +1,7 @@
 # RX Shift Manager
 
 Mobile-first on-duty shift management web app for a pharmacy: multiple pharmacists
-per shift, fair automatic scheduling and strictly controlled one-level swaps.
+per shift, fair automatic scheduling and swaps limited per person per month (configurable).
 Architecture and data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements

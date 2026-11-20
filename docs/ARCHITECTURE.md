@@ -1,8 +1,8 @@
 # RX Shift Manager: architecture
 
 Mobile-first web app for pharmacy on-duty scheduling: several pharmacists per shift,
-fair automatic assignment that balances Morning/Evening shifts, and one-level
-shift swaps with email Accept/Decline links.
+fair automatic assignment that balances Morning/Evening shifts, and shift swaps
+(limited per person per month) with email Accept/Decline links.
 
 ## System overview
 
@@ -110,7 +110,7 @@ Personnel rules:
 | PATCH/DELETE      | `/api/shifts/series/:groupId`               | ADMIN     | Edit / delete a series from `fromDate` (default today)                                                            |
 | POST              | `/api/shifts/:id/assignments`               | ADMIN     | Assign a pharmacist (`?notify=false` to skip email)                                                               |
 | DELETE            | `/api/shifts/:id/assignments/:assignmentId` | ADMIN     | Unassign                                                                                                          |
-| POST              | `/api/shifts/batch-assignments`              | ADMIN     | Atomic batch assign / unassign `{ assign, unassign, notify? }`                                                    |
+| POST              | `/api/shifts/batch-assignments`             | ADMIN     | Atomic batch assign / unassign `{ assign, unassign, notify? }`                                                    |
 | GET               | `/api/assignments/me`                       | any       | My shifts with co-workers, `canSwap` and the reason when locked                                                   |
 | POST              | `/api/scheduler/auto-assign`                | ADMIN     | Fair auto-assign `{ from, to, dryRun?, notify?, minRestHours? }`                                                  |
 | GET               | `/api/swaps`                                | any       | My requests (`direction=sent\|received\|all`, `status`)                                                           |
@@ -129,8 +129,12 @@ acceptance transaction, after row-locking the request and both assignments:
 
 1. Both assignments exist, belong to the users on the request, are on
    different shifts, and the target is an active PHARMACY user.
-2. **One-level limit:** if either has `isSwapped = true` → 400 _"Shifts that
-   have already been swapped once cannot be swapped again"_.
+2. **Monthly limit:** each person may complete at most `SWAP_MAX_PER_PERSON`
+   swaps (default 5) per calendar month in the pharmacy time zone. A swap counts
+   for both people, admin swaps count, and the month is the one in which the
+   swap was accepted. Counted from ACCEPTED requests, so there is no counter to
+   drift. Either person at the limit → 400 _"<name> has used all N swaps this
+   month"_. A shift that was swapped before can be swapped again.
 3. **24-hour rule:** now ≤ (earlier start − 24 h). The request stores this as
    `expiresAt`; answering later marks it EXPIRED, and a job expires idle ones.
 4. **Single active request:** neither assignment is in another PENDING request,
@@ -141,7 +145,10 @@ acceptance transaction, after row-locking the request and both assignments:
 Accepting swaps `userId` on both rows, sets `isSwapped = true`,
 `swappedFromUserId` and `reminderSent = false` on both, marks the request
 ACCEPTED and clears the token, all in one `prisma.$transaction`; then both
-people are emailed. Declining leaves `isSwapped = false`. Cancelling (requester
+people are emailed. Declining changes nothing. `isSwapped` only marks that an
+assignment has changed hands; it no longer blocks anything, but admin
+unassign and the planning grid still refuse swapped assignments to keep the
+history. Cancelling (requester
 only, PENDING only) clears the token; opening the old email link then shows
 _"This swap request was cancelled by the requester."_
 
@@ -303,14 +310,14 @@ RX_SHIFT_MGR/
 
 ## Web app (Phase 4)
 
-| Route            | Who      | What                                                                                                                         |
-| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Route            | Who      | What                                                                                                                                                       |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/schedule`      | everyone | Calendar (Month/Week on desktop, Day on phones), agenda list, or planning grid matrix for batch assignment; filters by tag, pharmacist, mine, understaffed |
-| `/my-shifts`     | everyone | Upcoming assignments, co-workers, Swap drawer (valid options only), "Swapped (Locked)" badge, My swaps drawer with Cancel    |
-| `/swaps`         | everyone | Received (Accept/Decline), Sent (Cancel), History                                                                            |
-| `/summary`       | everyone | Seats filled/open per tag, own counts; admins also see every pharmacist's tag balance                                        |
-| `/admin`         | ADMIN    | Personnel (table on desktop, cards on phones; add/edit/deactivate/delete; CSV/XLSX import with dry run) and shift tags       |
-| `/swaps/respond` | anyone   | Email-link landing page: shows the request, changes it only when the button is pressed (no sign-in, token is the credential) |
+| `/my-shifts`     | everyone | Upcoming assignments, co-workers, Swap drawer (valid options only), "Swapped" badge, My swaps drawer with Cancel                                           |
+| `/swaps`         | everyone | Received (Accept/Decline), Sent (Cancel), History                                                                                                          |
+| `/summary`       | everyone | Seats filled/open per tag, own counts; admins also see every pharmacist's tag balance                                                                      |
+| `/admin`         | ADMIN    | Personnel (table on desktop, cards on phones; add/edit/deactivate/delete; CSV/XLSX import with dry run) and shift tags                                     |
+| `/swaps/respond` | anyone   | Email-link landing page: shows the request, changes it only when the button is pressed (no sign-in, token is the credential)                               |
 
 Admins also get **New shift** (single or recurring), shift editing (this shift or this and later in the series),
 staffing from the shift sheet, and **Auto-assign** (preview with the resulting balance, then confirm).
@@ -334,17 +341,17 @@ See `apps/api/prisma/schema.prisma`. The `Shift` slot (time window +
 seat). Times are `timestamptz`; `ShiftTag` default times are wall-clock
 `"HH:MM"` in `APP_TIMEZONE`.
 
-| Rule                                                                                       | API                                                                        | Database                                                                                                    |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Pharmacist at most once per shift                                                          | checked                                                                    | `@@unique([shiftId, userId])`                                                                               |
-| Seats ≤ `requiredStaffCount`                                                               | checked                                                                    | trigger, row-locks the shift                                                                                |
-| Headcount not lowered below assigned                                                       | checked                                                                    | trigger                                                                                                     |
-| No overlapping shifts per pharmacist                                                       | checked                                                                    | deferred constraint trigger + advisory lock                                                                 |
-| One-level swap (`isSwapped` is final)                                                      | 400 _"Shifts that have already been swapped once cannot be swapped again"_ | trigger blocks re-assigning or unlocking a swapped assignment; new request on a swapped assignment rejected |
-| One PENDING request per assignment                                                         | checked on both sides                                                      | partial unique indexes per side                                                                             |
-| Token only while PENDING; `cancelledAt` iff CANCELLED; `respondedAt` iff ACCEPTED/DECLINED | set together                                                               | CHECK constraints                                                                                           |
-| 24-hour rule                                                                               | checked at create and in the accept transaction                            | `expiresAt` + expiry job                                                                                    |
-| `endTime > startTime`, headcount ≥ 1, `#RRGGBB`, `HH:MM`                                   | zod                                                                        | CHECK constraints                                                                                           |
+| Rule                                                                                       | API                                             | Database                                                                                                          |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Pharmacist at most once per shift                                                          | checked                                         | `@@unique([shiftId, userId])`                                                                                     |
+| Seats ≤ `requiredStaffCount`                                                               | checked                                         | trigger, row-locks the shift                                                                                      |
+| Headcount not lowered below assigned                                                       | checked                                         | trigger                                                                                                           |
+| No overlapping shifts per pharmacist                                                       | checked                                         | deferred constraint trigger + advisory lock                                                                       |
+| Monthly swap limit per person (`SWAP_MAX_PER_PERSON`, default 5)                           | 400 _"<name> has used all N swaps this month"_  | API counts ACCEPTED requests this month, on create and on accept; the options list leaves out people at the limit |
+| One PENDING request per assignment                                                         | checked on both sides                           | partial unique indexes per side                                                                                   |
+| Token only while PENDING; `cancelledAt` iff CANCELLED; `respondedAt` iff ACCEPTED/DECLINED | set together                                    | CHECK constraints                                                                                                 |
+| 24-hour rule                                                                               | checked at create and in the accept transaction | `expiresAt` + expiry job                                                                                          |
+| `endTime > startTime`, headcount ≥ 1, `#RRGGBB`, `HH:MM`                                   | zod                                             | CHECK constraints                                                                                                 |
 
 Database errors raised by these rules use SQLSTATE `23514`/`23505`; the API's
 error handler maps them to 400/409 responses.
