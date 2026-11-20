@@ -2,7 +2,7 @@
 
 Mobile-first on-duty shift management web app for a pharmacy: multiple pharmacists
 per shift, fair automatic scheduling and swaps limited per person per month (configurable).
-Architecture and data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Architecture and data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Thai user manual: [docs/USER_MANUAL.th.md](docs/USER_MANUAL.th.md).
 
 ## Requirements
 
