@@ -63,7 +63,7 @@ export function SwapRequestCard({
       invalidate: SCHEDULE_KEYS,
       success: (result) =>
         result.status === 'ACCEPTED'
-          ? 'ยอมรับการแลกเวรแล้ว ทั้งสองเวรถูกล็อกแล้ว'
+          ? 'ยอมรับการแลกเวรแล้ว'
           : result.status === 'DECLINED'
             ? 'ปฏิเสธการแลกเวรแล้ว'
             : 'ยกเลิกคำขอแลกเวรแล้ว',

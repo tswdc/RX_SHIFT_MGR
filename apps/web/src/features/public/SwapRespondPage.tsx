@@ -46,9 +46,7 @@ export function SwapRespondPage() {
 
   let body: React.ReactNode;
   if (!requestId || !token)
-    body = (
-      <ErrorNotice message="ลิงก์ไม่สมบูรณ์ กรุณาเปิดอีเมลอีกครั้งแล้วกดปุ่มในอีเมล" />
-    );
+    body = <ErrorNotice message="ลิงก์ไม่สมบูรณ์ กรุณาเปิดอีเมลอีกครั้งแล้วกดปุ่มในอีเมล" />;
   else if (view.isPending) body = <Spinner />;
   else if (view.error) body = <ErrorNotice message={errorMessage(view.error)} />;
   else if (respond.data)
@@ -58,7 +56,7 @@ export function SwapRespondPage() {
         title={respond.data.status === 'ACCEPTED' ? 'ยอมรับการแลกเวรแล้ว' : 'ปฏิเสธการแลกเวรแล้ว'}
         text={
           respond.data.status === 'ACCEPTED'
-            ? 'แลกเวรเรียบร้อยแล้วและทั้งสองเวรถูกล็อก ทั้งสองฝ่ายจะได้รับอีเมลยืนยัน'
+            ? 'แลกเวรเรียบร้อยแล้ว ทั้งสองฝ่ายจะได้รับอีเมลยืนยัน'
             : `แจ้ง ${respond.data.requester.fullName} แล้ว`
         }
       />
@@ -117,7 +115,7 @@ export function SwapRespondPage() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          เมื่อยอมรับแล้ว ทั้งสองเวรจะแลกซ้ำอีกไม่ได้
+          การแลกที่สำเร็จนับเป็น 1 ครั้งในเดือนนี้ของทั้งสองคน
         </p>
       </div>
     );

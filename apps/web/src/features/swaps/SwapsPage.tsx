@@ -30,7 +30,7 @@ export function SwapsPage() {
     <div>
       <PageHeader
         title="แลกเวร"
-        description="แต่ละเวรแลกได้หนึ่งครั้ง และปิดรับคำขอ 24 ชั่วโมงก่อนเริ่มเวร"
+        description="แต่ละคนแลกเวรได้จำนวนครั้งจำกัดต่อเดือน และปิดรับคำขอ 24 ชั่วโมงก่อนเริ่มเวร"
       />
       <div className="mb-4">
         <Segmented
