@@ -22,6 +22,17 @@ export default defineConfig(({ mode }) => {
             groups: [
               { name: 'msal', test: /node_modules[\\/]@azure[\\/]/, priority: 30 },
               { name: 'fullcalendar', test: /node_modules[\\/]@fullcalendar[\\/]/, priority: 20 },
+              { name: 'query', test: /node_modules[\\/]@tanstack[\\/]/, priority: 15 },
+              {
+                name: 'ui-vendor',
+                test: /node_modules[\\/](@radix-ui|vaul|sonner|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/,
+                priority: 14,
+              },
+              {
+                name: 'date-vendor',
+                test: /node_modules[\\/](date-fns|@date-fns|temporal-polyfill)[\\/]/,
+                priority: 13,
+              },
               {
                 name: 'react-vendor',
                 test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
