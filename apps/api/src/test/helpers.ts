@@ -22,7 +22,7 @@ export const bearer = (oid: string, email = '', name = '') => `Bearer test|${oid
 
 export async function resetDatabase(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "EmailNotificationLog", "UserOAuthToken", "ShiftSwapRequest", "ShiftAssignment", "Shift", "ShiftTag", "User" CASCADE',
+    'TRUNCATE "AuditLog", "EmailNotificationLog", "UserOAuthToken", "ShiftSwapRequest", "ShiftAssignment", "Shift", "ShiftTag", "User" CASCADE',
   );
 }
 
