@@ -118,3 +118,9 @@ export const usePersonnel = (query: {
     queryFn: () => api.get<Paginated<PersonnelDto>>('/personnel', { ...query, pageSize: 50 }),
     placeholderData: keepPreviousData,
   });
+
+export const useSwapHistory = (from: string, to: string) =>
+  useQuery({
+    queryKey: [...keys.summary, 'swaps', from, to],
+    queryFn: () => api.get<SwapRequestDto[]>('/analytics/swaps', { from, to }),
+  });
