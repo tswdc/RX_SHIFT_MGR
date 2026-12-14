@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { localRange } from '../../lib/time';
 import { parseInput } from '../../lib/validation';
 import { currentUser } from '../../middleware/requireRole';
+import { listSwapHistory } from '../swaps/swaps.service';
 
 export const analyticsRouter = Router();
 
@@ -118,6 +119,14 @@ async function buildSummary(
 analyticsRouter.get('/summary', async (req, res) => {
   const { from, to } = parseInput(analyticsQuerySchema, req.query);
   res.json(await buildSummary(from, to, currentUser(req)));
+});
+
+/** Swap requests created in the range: all of them for admins, otherwise the caller's own. */
+analyticsRouter.get('/swaps', async (req, res) => {
+  const { from, to } = parseInput(analyticsQuerySchema, req.query);
+  const user = currentUser(req);
+  const { start, end } = localRange(from, to);
+  res.json(await listSwapHistory({ id: user.id, isAdmin: user.role === 'ADMIN' }, start, end));
 });
 
 /** The same summary as an Excel workbook: totals, by tag, and per pharmacist (own row for non-admins). */

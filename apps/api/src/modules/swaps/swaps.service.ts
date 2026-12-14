@@ -729,6 +729,27 @@ export async function listSwapRequests(
   return requests.map(toSwapDto);
 }
 
+/**
+ * Swap history for the summary page: every request created in [start, end).
+ * Admins see all of them, everyone else only the ones they sent or received.
+ */
+export async function listSwapHistory(
+  user: { id: string; isAdmin: boolean },
+  start: Date,
+  end: Date,
+): Promise<SwapRequestDto[]> {
+  const requests = await prisma.shiftSwapRequest.findMany({
+    where: {
+      createdAt: { gte: start, lt: end },
+      ...(!user.isAdmin && { OR: [{ requesterId: user.id }, { targetUserId: user.id }] }),
+    },
+    include: swapInclude,
+    orderBy: { createdAt: 'desc' },
+    take: 500,
+  });
+  return requests.map(toSwapDto);
+}
+
 export async function getSwapRequest(
   userId: string,
   isAdmin: boolean,
