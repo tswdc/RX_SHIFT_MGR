@@ -5,8 +5,9 @@ import { ErrorNotice, PageHeader, Spinner } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
 import { apiDownload, errorMessage } from '@/lib/api';
 import { endOfMonth } from 'date-fns';
-import { formatGregorian, now } from '@/lib/dates';
-import { useMe, useSummary } from '@/lib/queries';
+import { format, formatGregorian, formatShiftFull, now, parseISO } from '@/lib/dates';
+import { useMe, useSummary, useSwapHistory } from '@/lib/queries';
+import { SwapStatusBadge } from '@/components/swaps/SwapRequestCard';
 
 const monthStart = () => formatGregorian(now(), 'yyyy-MM-01');
 const monthEnd = () => {
@@ -37,12 +38,16 @@ export function SummaryPage() {
   const [to, setTo] = useState(monthEnd);
   const [exportError, setExportError] = useState('');
   const summary = useSummary(from, to);
+  const swaps = useSwapHistory(from, to);
   const data = summary.data;
   const tagNames = data?.byTag.map((t) => t.name) ?? [];
 
   return (
     <div>
-      <PageHeader title="สรุป" description="จำนวนเวรและความครบถ้วนของอัตรากำลังในช่วงเวลาที่เลือก" />
+      <PageHeader
+        title="สรุป"
+        description="จำนวนเวรและความครบถ้วนของอัตรากำลังในช่วงเวลาที่เลือก"
+      />
       <div className="mb-4 grid grid-cols-2 gap-3 md:max-w-md">
         <Field label="ตั้งแต่" htmlFor="sum-from">
           <Input id="sum-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -67,7 +72,7 @@ export function SummaryPage() {
       </Button>
       {exportError && <ErrorNotice message={exportError} />}
 
-      {summary.error &&<ErrorNotice message={errorMessage(summary.error)} />}
+      {summary.error && <ErrorNotice message={errorMessage(summary.error)} />}
       {!data ? (
         summary.isPending && <Spinner />
       ) : (
@@ -183,6 +188,46 @@ export function SummaryPage() {
               </Card>
             </section>
           )}
+
+          <section>
+            <h2 className="mb-2 font-semibold">ประวัติการแลกเวร</h2>
+            {swaps.error && <ErrorNotice message={errorMessage(swaps.error)} />}
+            {swaps.isPending ? (
+              <Spinner />
+            ) : !swaps.data?.length ? (
+              <p className="text-sm text-muted-foreground">ไม่มีการแลกเวรในช่วงเวลานี้</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {swaps.data.map((s) => (
+                  <li key={s.id}>
+                    <Card className="flex flex-col gap-1 p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium">
+                          {s.requester.fullName} ⇄ {s.target.fullName}
+                        </span>
+                        <SwapStatusBadge status={s.status} />
+                      </div>
+                      <div>
+                        {s.requester.fullName}: {s.requester.tagName} ·{' '}
+                        {formatShiftFull(s.requester.startTime, s.requester.endTime)}
+                      </div>
+                      <div>
+                        {s.target.fullName}: {s.target.tagName} ·{' '}
+                        {formatShiftFull(s.target.startTime, s.target.endTime)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        ส่งเมื่อ {format(parseISO(s.createdAt), 'd MMM yyyy, HH:mm')}
+                        {s.respondedAt &&
+                          ` · ตอบเมื่อ ${format(parseISO(s.respondedAt), 'd MMM yyyy, HH:mm')}`}
+                        {s.cancelledAt &&
+                          ` · ยกเลิกเมื่อ ${format(parseISO(s.cancelledAt), 'd MMM yyyy, HH:mm')}`}
+                      </div>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       )}
     </div>

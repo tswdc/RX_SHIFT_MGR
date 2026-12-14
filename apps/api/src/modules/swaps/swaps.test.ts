@@ -508,3 +508,23 @@ describe('monthly swap limit', () => {
     expect(res.body.error.message).toBe(swapLimitMessage(env.SWAP_MAX_PER_PERSON, 'Alice'));
   });
 });
+
+describe('swap history on the summary page', () => {
+  it('shows pharmacists only their own swaps and admins all of them', async () => {
+    const admin = await createUser('ADMIN');
+    const { mine, theirs } = await setup();
+    expect((await request(alice, mine.id, theirs.id)).status).toBe(201);
+
+    const range = { from: '2000-01-01', to: '2100-01-01' };
+    const history = (who: TestUser) =>
+      api().get('/api/analytics/swaps').set('Authorization', who.auth).query(range);
+
+    for (const who of [alice, bob, admin]) {
+      const res = await history(who);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(1);
+      expect(res.body[0]).toMatchObject({ status: 'PENDING', requester: { fullName: 'Alice' } });
+    }
+    expect((await history(carol)).body).toEqual([]);
+  });
+});
