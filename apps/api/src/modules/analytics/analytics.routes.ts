@@ -2,7 +2,7 @@ import { Router } from 'express';
 import * as XLSX from 'xlsx';
 import { analyticsQuerySchema, type AnalyticsSummary, type TagSummary } from '@rx/shared';
 import { prisma } from '../../lib/prisma';
-import { localRange } from '../../lib/time';
+import { formatInstant, localRange } from '../../lib/time';
 import { parseInput } from '../../lib/validation';
 import { currentUser } from '../../middleware/requireRole';
 import { listSwapHistory } from '../swaps/swaps.service';
@@ -129,7 +129,7 @@ analyticsRouter.get('/swaps', async (req, res) => {
   res.json(await listSwapHistory({ id: user.id, isAdmin: user.role === 'ADMIN' }, start, end));
 });
 
-/** The same summary as an Excel workbook: totals, by tag, and per pharmacist (own row for non-admins). */
+/** The same summary as an Excel workbook: totals, by tag, per pharmacist (own row for non-admins) and swap history (same visibility as the page). */
 analyticsRouter.get('/summary/export', async (req, res) => {
   const { from, to } = parseInput(analyticsQuerySchema, req.query);
   const user = currentUser(req);
@@ -174,6 +174,26 @@ analyticsRouter.get('/summary/export', async (req, res) => {
       })),
     ),
     'Per pharmacist',
+  );
+
+  const { start, end } = localRange(from, to);
+  const swaps = await listSwapHistory({ id: user.id, isAdmin: user.role === 'ADMIN' }, start, end);
+  const when = (d: string | null) => (d ? formatInstant(new Date(d)) : '');
+  XLSX.utils.book_append_sheet(
+    workbook,
+    XLSX.utils.json_to_sheet(
+      swaps.map((w) => ({
+        Status: w.status,
+        Requested: when(w.createdAt),
+        Requester: w.requester.fullName,
+        'Requester shift': `${w.requester.tagName} ${when(w.requester.startTime)}`,
+        'Swapped with': w.target.fullName,
+        'Their shift': `${w.target.tagName} ${when(w.target.startTime)}`,
+        Responded: when(w.respondedAt),
+        Cancelled: when(w.cancelledAt),
+      })),
+    ),
+    'Swap history',
   );
 
   const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;

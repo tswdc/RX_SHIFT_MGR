@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { SWAP_CANCELLED_MESSAGE, swapLimitMessage } from '@rx/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { env } from '../../config/env';
@@ -526,5 +527,33 @@ describe('swap history on the summary page', () => {
       expect(res.body[0]).toMatchObject({ status: 'PENDING', requester: { fullName: 'Alice' } });
     }
     expect((await history(carol)).body).toEqual([]);
+  });
+
+  it('puts the same swaps in the Excel export', async () => {
+    const admin = await createUser('ADMIN');
+    const { mine, theirs } = await setup();
+    expect((await request(alice, mine.id, theirs.id)).status).toBe(201);
+
+    const rows = async (who: TestUser) => {
+      const res = await api()
+        .get('/api/analytics/summary/export')
+        .set('Authorization', who.auth)
+        .query({ from: '2000-01-01', to: '2100-01-01' })
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+      expect(res.status).toBe(200);
+      const book = XLSX.read(res.body, { type: 'buffer' });
+      return XLSX.utils.sheet_to_json<{ Requester: string }>(
+        book.Sheets['Swap history'] as XLSX.WorkSheet,
+      );
+    };
+
+    expect(await rows(admin)).toHaveLength(1);
+    expect(await rows(bob)).toHaveLength(1);
+    expect(await rows(carol)).toHaveLength(0);
   });
 });
