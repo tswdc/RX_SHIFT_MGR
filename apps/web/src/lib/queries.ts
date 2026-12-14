@@ -1,6 +1,6 @@
 import type {
   AnalyticsSummary,
-  AuditLogDto,
+  AuditPage,
   CoworkerDto,
   MailConnectionDto,
   MyAssignmentDto,
@@ -12,7 +12,7 @@ import type {
   SwapOptionDto,
   SwapRequestDto,
 } from '@rx/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
 export interface Me {
@@ -120,11 +120,22 @@ export const usePersonnel = (query: {
     placeholderData: keepPreviousData,
   });
 
-export const useAuditLogs = (query: { page: number; action?: string }) =>
-  useQuery({
-    queryKey: ['audit', query],
-    queryFn: () => api.get<Paginated<AuditLogDto>>('/audit', { ...query, pageSize: 50 }),
-    placeholderData: keepPreviousData,
+export interface AuditFilters {
+  search?: string;
+  action?: string;
+  userId?: string;
+  from?: string;
+  to?: string;
+}
+
+/** Newest-first audit log, loaded a page at a time with a cursor. */
+export const useAuditLogs = (filters: AuditFilters) =>
+  useInfiniteQuery({
+    queryKey: ['audit', filters],
+    queryFn: ({ pageParam }) =>
+      api.get<AuditPage>('/audit', { ...filters, cursor: pageParam, pageSize: 50 }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 
 export const useSwapHistory = (from: string, to: string) =>

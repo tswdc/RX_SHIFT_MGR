@@ -1,6 +1,8 @@
-import type { AuditLogDto, Paginated } from '@rx/shared';
+import type { AuditPage } from '@rx/shared';
 import { listAuditQuerySchema } from '@rx/shared';
 import type { z } from 'zod';
+import type { Prisma } from '../../generated/prisma/client';
+import { badRequest } from '../../lib/errors';
 import { logger } from '../../lib/logger';
 import { prisma } from '../../lib/prisma';
 
@@ -42,25 +44,57 @@ export async function hasRecentSignIn(userId: string, windowMs: number): Promise
   return row !== null;
 }
 
+function encodeCursor(row: { createdAt: Date; id: string }): string {
+  return Buffer.from(JSON.stringify({ t: row.createdAt.toISOString(), id: row.id })).toString(
+    'base64url',
+  );
+}
+
+function decodeCursor(cursor: string): { t: Date; id: string } {
+  try {
+    const { t, id } = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as {
+      t: string;
+      id: string;
+    };
+    const date = new Date(t);
+    if (Number.isNaN(date.getTime()) || typeof id !== 'string') throw new Error('bad');
+    return { t: date, id };
+  } catch {
+    throw badRequest('Invalid cursor');
+  }
+}
+
+/** Keyset pagination on (createdAt, id): stays fast however long the log grows. */
 export async function listAuditLogs(
   query: z.output<typeof listAuditQuerySchema>,
-): Promise<Paginated<AuditLogDto>> {
-  const { page, pageSize, userId, action } = query;
-  const where = {
-    ...(userId ? { userId } : {}),
-    ...(action ? { action: { contains: action, mode: 'insensitive' as const } } : {}),
-  };
-  const [rows, total] = await Promise.all([
-    prisma.auditLog.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
-    prisma.auditLog.count({ where }),
-  ]);
+): Promise<AuditPage> {
+  const { pageSize, userId, action, search, from, to, cursor } = query;
+  const and: Prisma.AuditLogWhereInput[] = [];
+  if (userId) and.push({ userId });
+  if (action) and.push({ action: { contains: action, mode: 'insensitive' } });
+  if (search) {
+    and.push({
+      OR: [
+        { actorName: { contains: search, mode: 'insensitive' } },
+        { actorEmail: { contains: search, mode: 'insensitive' } },
+      ],
+    });
+  }
+  if (from) and.push({ createdAt: { gte: new Date(from) } });
+  if (to) and.push({ createdAt: { lt: new Date(to) } });
+  if (cursor) {
+    const c = decodeCursor(cursor);
+    and.push({ OR: [{ createdAt: { lt: c.t } }, { createdAt: c.t, id: { lt: c.id } }] });
+  }
+  const rows = await prisma.auditLog.findMany({
+    where: { AND: and },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: pageSize + 1,
+  });
+  const page = rows.slice(0, pageSize);
+  const last = page[page.length - 1];
   return {
-    items: rows.map((r) => ({
+    items: page.map((r) => ({
       id: r.id,
       userId: r.userId,
       actorName: r.actorName,
@@ -70,8 +104,6 @@ export async function listAuditLogs(
       statusCode: r.statusCode,
       createdAt: r.createdAt.toISOString(),
     })),
-    page,
-    pageSize,
-    total,
+    nextCursor: rows.length > pageSize && last ? encodeCursor(last) : null,
   };
 }
