@@ -18,6 +18,8 @@ import {
   publicMailConsentRouter,
 } from './modules/mail-consent/mailConsent.routes';
 import { createEntraTokenVerifier, type TokenVerifier } from './modules/auth/tokenVerifier';
+import { auditTrail } from './modules/audit/audit.middleware';
+import { auditRouter } from './modules/audit/audit.routes';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
 import { assignmentsRouter } from './modules/assignments/assignments.routes';
 import { personnelRouter } from './modules/personnel/personnel.routes';
@@ -107,6 +109,7 @@ export function createApp(deps: AppDependencies = {}): Express {
       },
     }),
   );
+  api.use(auditTrail);
   api.use('/auth', authRouter);
   api.use(requireTerms);
   api.use('/personnel', personnelRouter);
@@ -116,6 +119,7 @@ export function createApp(deps: AppDependencies = {}): Express {
   api.use('/scheduler', schedulerRouter);
   api.use('/swaps', swapsRouter);
   api.use('/analytics', analyticsRouter);
+  api.use('/audit', auditRouter);
   api.use('/mail-consent', mailConsentRouter);
 
   app.use('/api', api);

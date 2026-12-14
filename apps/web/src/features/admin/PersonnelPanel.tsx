@@ -348,7 +348,8 @@ function PersonForm({
       />
       {role === 'PHARMACY' && !worksShifts && (
         <p className="-mt-2 text-sm text-muted-foreground">
-          เอาเครื่องหมายออกเมื่ออยู่ระหว่างลา (ลาคลอด ลาศึกษาต่อ ฯลฯ) เวรที่จะถึงและคำขอแลกเวรที่ค้างอยู่จะถูกปล่อย และสามารถเปิดให้ขึ้นเวรได้อีกในภายหลัง
+          เอาเครื่องหมายออกเมื่ออยู่ระหว่างลา (ลาคลอด ลาศึกษาต่อ ฯลฯ)
+          เวรที่จะถึงและคำขอแลกเวรที่ค้างอยู่จะถูกปล่อย และสามารถเปิดให้ขึ้นเวรได้อีกในภายหลัง
         </p>
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -368,7 +369,8 @@ function PersonForm({
           {confirmDelete && (
             <>
               <p className="text-sm text-muted-foreground">
-                ลบได้เฉพาะผู้ที่ไม่มีประวัติเวรในอดีต สำหรับคนอื่นให้ปิดใช้งานเพื่อเก็บประวัติตารางเวรไว้
+                ลบได้เฉพาะผู้ที่ไม่มีประวัติเวรในอดีต
+                สำหรับคนอื่นให้ปิดใช้งานเพื่อเก็บประวัติตารางเวรไว้
               </p>
               <Button
                 type="button"
@@ -526,8 +528,8 @@ function ImportSheet({
             {result.rows.length > 0 && (
               <div className="flex flex-col gap-1">
                 <p className="font-medium">
-                  {result.errors.length > 0 ? 'แถวที่ถูกต้อง' : 'แถวที่จะนำเข้า'} ({result.rows.length}
-                  )
+                  {result.errors.length > 0 ? 'แถวที่ถูกต้อง' : 'แถวที่จะนำเข้า'} (
+                  {result.rows.length})
                 </p>
                 <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
                   {result.rows.map((row) => (

@@ -1,5 +1,6 @@
 import type {
   AnalyticsSummary,
+  AuditLogDto,
   CoworkerDto,
   MailConnectionDto,
   MyAssignmentDto,
@@ -116,5 +117,12 @@ export const usePersonnel = (query: {
   useQuery({
     queryKey: [...keys.personnel, query],
     queryFn: () => api.get<Paginated<PersonnelDto>>('/personnel', { ...query, pageSize: 50 }),
+    placeholderData: keepPreviousData,
+  });
+
+export const useAuditLogs = (query: { page: number; action?: string }) =>
+  useQuery({
+    queryKey: ['audit', query],
+    queryFn: () => api.get<Paginated<AuditLogDto>>('/audit', { ...query, pageSize: 50 }),
     placeholderData: keepPreviousData,
   });
