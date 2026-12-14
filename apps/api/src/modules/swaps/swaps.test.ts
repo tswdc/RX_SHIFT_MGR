@@ -547,7 +547,9 @@ describe('swap history on the summary page', () => {
         });
       expect(res.status).toBe(200);
       const book = XLSX.read(res.body, { type: 'buffer' });
-      return XLSX.utils.sheet_to_json<{ Requester: string }>(book.Sheets['Swap history']!);
+      return XLSX.utils.sheet_to_json<{ Requester: string }>(
+        book.Sheets['Swap history'] as XLSX.WorkSheet,
+      );
     };
 
     expect(await rows(admin)).toHaveLength(1);
