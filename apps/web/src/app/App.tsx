@@ -4,19 +4,31 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { Spinner } from '@/components/ui/misc';
-import { AboutPage } from '@/features/about/AboutPage';
 import { AccessDenied, SignInPage } from '@/features/auth/SignInPage';
 import { TermsGate } from '@/features/auth/TermsGate';
-import { MyShiftsPage } from '@/features/my-shifts/MyShiftsPage';
-import { SwapRespondPage } from '@/features/public/SwapRespondPage';
-import { SchedulePage } from '@/features/schedule/SchedulePage';
-import { SummaryPage } from '@/features/summary/SummaryPage';
-import { SwapsPage } from '@/features/swaps/SwapsPage';
 import { ApiError, errorMessage } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useMe } from '@/lib/queries';
 import { queryClient } from '@/lib/queryClient';
 
+const AboutPage = lazy(() =>
+  import('@/features/about/AboutPage').then((m) => ({ default: m.AboutPage })),
+);
+const MyShiftsPage = lazy(() =>
+  import('@/features/my-shifts/MyShiftsPage').then((m) => ({ default: m.MyShiftsPage })),
+);
+const SwapRespondPage = lazy(() =>
+  import('@/features/public/SwapRespondPage').then((m) => ({ default: m.SwapRespondPage })),
+);
+const SchedulePage = lazy(() =>
+  import('@/features/schedule/SchedulePage').then((m) => ({ default: m.SchedulePage })),
+);
+const SummaryPage = lazy(() =>
+  import('@/features/summary/SummaryPage').then((m) => ({ default: m.SummaryPage })),
+);
+const SwapsPage = lazy(() =>
+  import('@/features/swaps/SwapsPage').then((m) => ({ default: m.SwapsPage })),
+);
 const AdminPage = lazy(() =>
   import('@/features/admin/AdminPage').then((m) => ({ default: m.AdminPage })),
 );
@@ -28,7 +40,11 @@ export function App() {
         <BrowserRouter>
           <Routes>
             {/* Email Accept/Decline links work without signing in. */}
-            <Route path="/swaps/respond" element={<SwapRespondPage />} />
+            <Route path="/swaps/respond" element={
+                <Suspense fallback={<Spinner className="min-h-dvh" />}>
+                  <SwapRespondPage />
+                </Suspense>
+              } />
             {/* MSAL finishes the redirect sign-in before the app renders. */}
             <Route path="/auth/callback" element={<Navigate to="/" replace />} />
             <Route path="*" element={<SignedInApp />} />
@@ -84,9 +100,7 @@ function RosterGate() {
           path="admin"
           element={
             isAdmin ? (
-              <Suspense fallback={<Spinner />}>
                 <AdminPage />
-              </Suspense>
             ) : (
               <Navigate to="/schedule" replace />
             )

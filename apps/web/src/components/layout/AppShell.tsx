@@ -1,6 +1,7 @@
 import { Info, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { Spinner } from '@/components/ui/misc';
 import { useAuth } from '@/lib/auth';
 import { useMe, useSwaps } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -173,7 +174,9 @@ export function AppShell() {
 
         <main className="flex-1 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6">
           <MailConnectionBanner />
-          <Outlet />
+          <Suspense fallback={<Spinner />}>
+            <Outlet />
+          </Suspense>
         </main>
 
         {/* Mobile bottom navigation */}
