@@ -90,6 +90,7 @@ model User {
   swapRequestsReceived   ShiftSwapRequest[]     @relation("SwapTarget")
   oauthToken             UserOAuthToken?
   emailsSentOnBehalf     EmailNotificationLog[]
+  auditLogs              AuditLog[]
 
   @@index([role, isActive])
 }
@@ -298,4 +299,26 @@ model EmailNotificationLog {
   @@index([deliveryStatus, createdAt])
   @@index([notificationType, createdAt])
   @@index([createdAt])
+}
+
+/// Append-only record of what signed-in users did (sign-ins and every
+/// successful change). Actor name/email are copied so the trail stays readable
+/// after a user is deleted. Request bodies are deliberately not stored.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  actorEmail String   @db.VarChar(320)
+  actorName  String   @db.VarChar(200)
+  /// Stable key such as "POST /swaps/:id/cancel" or "SIGN_IN".
+  action     String   @db.VarChar(120)
+  /// Id of the record acted on (the route's `:id`), when there is one.
+  entityId   String?  @db.VarChar(64)
+  statusCode Int?
+  ipAddress  String?  @db.VarChar(64)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
 }

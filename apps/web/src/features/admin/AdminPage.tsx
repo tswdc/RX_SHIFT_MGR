@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { PageHeader, Segmented } from '@/components/ui/misc';
+import { AuditPanel } from './AuditPanel';
 import { PersonnelPanel } from './PersonnelPanel';
 import { ShiftTagsPanel } from './ShiftTagsPanel';
 
 export function AdminPage() {
-  const [tab, setTab] = useState<'personnel' | 'tags'>('personnel');
+  const [tab, setTab] = useState<'personnel' | 'tags' | 'audit'>('personnel');
   return (
     <div>
       <PageHeader title="ผู้ดูแลระบบ" description="จัดการรายชื่อบุคลากรและประเภทเวร" />
@@ -16,10 +17,17 @@ export function AdminPage() {
           options={[
             { value: 'personnel', label: 'บุคลากร' },
             { value: 'tags', label: 'ประเภทเวร' },
+            { value: 'audit', label: 'ประวัติการใช้งาน' },
           ]}
         />
       </div>
-      {tab === 'personnel' ? <PersonnelPanel /> : <ShiftTagsPanel />}
+      {tab === 'personnel' ? (
+        <PersonnelPanel />
+      ) : tab === 'tags' ? (
+        <ShiftTagsPanel />
+      ) : (
+        <AuditPanel />
+      )}
     </div>
   );
 }
