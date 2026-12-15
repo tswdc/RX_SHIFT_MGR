@@ -120,6 +120,17 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
 
   return (
     <div className="flex flex-col gap-3">
+      <details className="rounded-xl border bg-muted/40 text-sm">
+        <summary className="flex min-h-tap cursor-pointer items-center px-3 font-medium">
+          วิธีแลกเวร
+        </summary>
+        <ol className="list-decimal space-y-1 px-8 pb-3 text-muted-foreground">
+          <li>ค้นหาชื่อเพื่อน หรือกรองตามประเภทเวรและวันที่</li>
+          <li>สลับมุมมอง “ตามวัน” หรือ “ตามคน” เพื่อดูเวรที่แลกได้</li>
+          <li>แตะเวรที่ต้องการ แล้วตรวจสอบรายละเอียดก่อนกด “ส่งคำขอ”</li>
+          <li>เพื่อนจะได้รับอีเมลเพื่อยอมรับหรือปฏิเสธ เวรจะเปลี่ยนเมื่อเพื่อนยอมรับเท่านั้น</li>
+        </ol>
+      </details>
       <div className="relative">
         <Search
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
