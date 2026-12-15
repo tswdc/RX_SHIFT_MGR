@@ -149,9 +149,9 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
         label="มุมมองรายการ"
         value={view}
         onChange={setView}
-        options={[
-          { value: 'day', label: 'ตามวัน' },
+        options={[          
           { value: 'person', label: 'ตามคน' },
+		  { value: 'day', label: 'ตามวัน' },
         ]}
       />
       {tags.length > 1 && (
