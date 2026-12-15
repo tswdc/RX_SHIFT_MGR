@@ -1,4 +1,4 @@
-import { Info, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Info, LogOut, Sparkles, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Spinner } from '@/components/ui/misc';
@@ -103,6 +103,20 @@ export function AppShell() {
             </div>
           )}
           <NavLink
+            to="/changelog"
+            title={collapsed ? 'มีอะไรใหม่' : undefined}
+            className={({ isActive }) =>
+              cn(
+                'flex min-h-tap items-center gap-3 rounded-lg px-3 text-sm hover:bg-accent',
+                isActive && 'bg-primary/10 text-primary',
+                collapsed && 'justify-center px-0',
+              )
+            }
+          >
+            <Sparkles className="size-5" />
+            {!collapsed && 'มีอะไรใหม่'}
+          </NavLink>
+          <NavLink
             to="/about"
             title={collapsed ? 'เกี่ยวกับ' : undefined}
             className={({ isActive }) =>
@@ -154,6 +168,13 @@ export function AppShell() {
             <span className="font-semibold">RX Shifts</span>
           </div>
           <div className="flex items-center">
+            <NavLink
+              to="/changelog"
+              className="grid size-tap place-items-center rounded-lg hover:bg-accent"
+              aria-label="มีอะไรใหม่"
+            >
+              <Sparkles className="size-5" />
+            </NavLink>
             <NavLink
               to="/about"
               className="grid size-tap place-items-center rounded-lg hover:bg-accent"
