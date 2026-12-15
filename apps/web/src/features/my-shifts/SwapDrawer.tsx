@@ -52,7 +52,7 @@ function SwapPicker({ assignment, onDone }: { assignment: MyAssignmentDto; onDon
   const [chosen, setChosen] = useState<SwapOptionDto | null>(null);
   const [search, setSearch] = useState('');
   const [tag, setTag] = useState<string | null>(null);
-  const [view, setView] = useState<'day' | 'person'>('day');
+  const [view, setView] = useState<'day' | 'person'>('person');
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [recent] = useState(() => loadRecentPeers());
 
