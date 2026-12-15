@@ -14,6 +14,9 @@ import { queryClient } from '@/lib/queryClient';
 const AboutPage = lazy(() =>
   import('@/features/about/AboutPage').then((m) => ({ default: m.AboutPage })),
 );
+const ChangelogPage = lazy(() =>
+  import('@/features/changelog/ChangelogPage').then((m) => ({ default: m.ChangelogPage })),
+);
 const MyShiftsPage = lazy(() =>
   import('@/features/my-shifts/MyShiftsPage').then((m) => ({ default: m.MyShiftsPage })),
 );
@@ -95,6 +98,7 @@ function RosterGate() {
           element={worksShifts ? <SwapsPage /> : <Navigate to="/schedule" replace />}
         />
         <Route path="about" element={<AboutPage />} />
+        <Route path="changelog" element={<ChangelogPage />} />
         <Route path="summary" element={<SummaryPage />} />
         <Route
           path="admin"
