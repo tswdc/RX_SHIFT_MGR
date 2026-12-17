@@ -21,6 +21,7 @@ import {
   publicMailConsentRouter,
 } from './modules/mail-consent/mailConsent.routes';
 import { createEntraTokenVerifier, type TokenVerifier } from './modules/auth/tokenVerifier';
+import { cronRouter } from './jobs/cron.routes';
 import { auditTrail } from './modules/audit/audit.middleware';
 import { auditRouter } from './modules/audit/audit.routes';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
@@ -72,12 +73,26 @@ export function createApp(deps: AppDependencies = {}): Express {
   );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
-  app.use(pinoHttp({ logger }));
+  app.use(
+    pinoHttp({
+      logger,
+      // The cron secret may travel in the query string: never write it to the logs.
+      serializers: {
+        req: (req: { url?: string; [k: string]: unknown }) => ({
+          ...req,
+          url: req.url?.replace(/([?&]key=)[^&]*/i, '$1[redacted]'),
+        }),
+      },
+    }),
+  );
 
   app.get('/api/health', async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: 'ok' });
   });
+
+  // Scheduled-job triggers for hosts that cannot run node-cron (guarded by CRON_SECRET).
+  app.use('/api/cron', cronRouter);
 
   // Email-link swap responses: no sign-in, so a tighter limit against token guessing.
   app.use(

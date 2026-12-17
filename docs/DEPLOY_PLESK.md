@@ -77,10 +77,38 @@ afterwards.
 
 Upload new code, **NPM install** (only if dependencies changed), **Run script → `plesk:release`**, **Restart App**.
 
+## 6. Scheduled jobs (reminders, swap expiry)
+
+Plesk runs the app under Passenger, which stops it after a few idle minutes and may start several copies, so
+in-process cron is unreliable there. Instead, Plesk calls the app on a schedule.
+
+1. In `.env` (or the panel's environment variables) set:
+   ```
+   CRON_ENABLED=false
+   CRON_SECRET=<64 random hex chars, e.g. from `openssl rand -hex 32` or any password generator>
+   ```
+   Restart the app. Never commit this value.
+2. In Plesk go to **Websites & Domains → your domain → Scheduled Tasks → Add Task**, type **Fetch a URL**, and add:
+
+   | Job | URL | Schedule |
+   | --- | --- | --- |
+   | Shift reminders | `https://your-domain.example/api/cron/run/shift-reminders?key=<CRON_SECRET>` | every 15 minutes (`*/15 * * * *`) |
+   | Swap expiry | `https://your-domain.example/api/cron/run/swap-expiry?key=<CRON_SECRET>` | every 5 minutes (`*/5 * * * *`) |
+
+   Or a single task on `https://your-domain.example/api/cron/run?key=<CRON_SECRET>` every 5 minutes runs both
+   (reminders are windowed and idempotent, so the extra calls are harmless).
+3. Test by opening the URL in a browser: it returns `{"results":[{"job":"...","status":"ok",...}]}`.
+   `status: "skipped"` means another run held the lock; `401` means a wrong key; `404` means `CRON_SECRET` is unset.
+
+Notes: the key is also accepted as `Authorization: Bearer <key>` or `X-Cron-Key` (use these with `curl` if the task
+type allows headers); the app redacts `key=` from its logs, but Plesk's own task log shows the URL. Each job takes a
+database lock, so overlapping calls or several Passenger copies never run a job twice at once. If the host does
+keep the app awake (e.g. `passenger_min_instances 1;`), you may instead keep `CRON_ENABLED=true`.
+
 ## Troubleshooting
 
 - `P1013 invalid port number`: unencoded character in the password. Run `env:check`.
 - `P1001 can't reach database`: wrong host/port; use the host shown in Plesk Databases.
 - Blank page / 404 on `/`: `apps/web/dist` missing, so the build did not run. Re-run `plesk:release` and read its log.
 - Entra sign-in loops: the SPA redirect URI in Entra must equal `VITE_AZURE_AD_REDIRECT_URI`; rebuild after editing `VITE_*`.
-- Run only one app instance: the app runs reminder cron jobs in-process.
+- Jobs not running: see section 6; check `CRON_SECRET` matches the URL key (a wrong key returns 401, unset returns 404).

@@ -112,6 +112,11 @@ const envSchema = z.object({
   CRON_ENABLED: booleanString,
   REMINDER_CRON: z.string().default('*/15 * * * *'),
   SWAP_EXPIRY_CRON: z.string().default('*/5 * * * *'),
+  /**
+   * Shared secret for the HTTP job endpoints (/api/cron/*), for hosts that idle the app and so
+   * cannot rely on in-process node-cron (Plesk/Passenger). Empty disables the endpoints (404).
+   */
+  CRON_SECRET: z.string().default(''),
 
   /** How many shift swaps one person may complete per calendar month (pharmacy time zone). */
   SWAP_MAX_PER_PERSON: z.coerce.number().int().min(1).max(100).default(5),
@@ -154,6 +159,9 @@ function parseEnv(): Env {
   }
   if (env.GRAPH_DELEGATED_MAIL_ENABLED && !env.AZURE_AD_API_CLIENT_SECRET) {
     problems.push('AZURE_AD_API_CLIENT_SECRET is required when GRAPH_DELEGATED_MAIL_ENABLED=true');
+  }
+  if (env.CRON_SECRET && env.CRON_SECRET.length < 32) {
+    problems.push('CRON_SECRET must be at least 32 characters (try: openssl rand -hex 32)');
   }
   if (problems.length > 0) {
     throw new Error(
