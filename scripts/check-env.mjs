@@ -1,3 +1,4 @@
+/* global process, console, URL */
 // Sanity-checks .env for hosting panels without a shell (Plesk "Run script").
 // Never prints secrets: only host, port, database name and what is wrong.
 import { existsSync, readFileSync } from 'node:fs';
@@ -28,7 +29,6 @@ if (!m) {
 const rest = m[2];
 const at = rest.lastIndexOf('@');
 const userInfo = at >= 0 ? rest.slice(0, at) : '';
-const hostPart = at >= 0 ? rest.slice(at + 1) : rest;
 const password = userInfo.includes(':') ? userInfo.slice(userInfo.indexOf(':') + 1) : '';
 const bad = [...new Set(password.match(/[^A-Za-z0-9\-._~%]/g) ?? [])];
 const problems = [];
