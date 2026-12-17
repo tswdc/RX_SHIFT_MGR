@@ -31,7 +31,10 @@ beforeEach(async () => {
 describe('shift tags', () => {
   it('lists for everyone, edits for admins only', async () => {
     const list = await api().get('/api/shift-tags').set('Authorization', alice.auth);
-    expect(list.body.map((t: { name: string }) => t.name)).toEqual(['ช่วงเช้า', 'ช่วงเย็น']);
+    expect(list.body.map((t: { name: string }) => t.name)).toEqual([
+      'ช่วงเช้า',
+      'ช่วงเย็น',
+    ]);
     const denied = await api().post('/api/shift-tags').set('Authorization', alice.auth).send({});
     expect(denied.status).toBe(403);
     const bad = await api().post('/api/shift-tags').set('Authorization', admin.auth).send({

@@ -6,11 +6,7 @@ import { AppError, unauthorized } from '../lib/errors';
 export const requireTerms: RequestHandler = (req, _res, next) => {
   if (!req.user) throw unauthorized();
   if (req.user.termsVersion !== TERMS_VERSION) {
-    throw new AppError(
-      403,
-      'TERMS_NOT_ACCEPTED',
-      'Accept the Terms of Use and Privacy Notice to continue.',
-    );
+    throw new AppError(403, 'TERMS_NOT_ACCEPTED', 'Accept the Terms of Use and Privacy Notice to continue.');
   }
   next();
 };
