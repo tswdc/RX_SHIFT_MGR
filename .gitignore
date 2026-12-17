@@ -16,6 +16,9 @@ npm-debug.log*
 .env*.local
 .env
 .env.bak*
+.env.*
+*.env.bak*
+*.env.backup*
 
 # vercel
 .vercel
