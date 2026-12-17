@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
@@ -50,7 +53,17 @@ export function createApp(deps: AppDependencies = {}): Express {
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use(helmet());
+  // The SPA signs in through Microsoft Entra ID (MSAL fetches from login.microsoftonline.com).
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          'connect-src': ["'self'", 'https://login.microsoftonline.com'],
+          'img-src': ["'self'", 'data:', 'blob:'],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: [env.APP_BASE_URL, ...env.CORS_ALLOWED_ORIGINS],
@@ -123,8 +136,30 @@ export function createApp(deps: AppDependencies = {}): Express {
   api.use('/mail-consent', mailConsentRouter);
 
   app.use('/api', api);
+
+  // Single-process hosting (e.g. Plesk/Passenger): serve the built web app from
+  // the API when apps/web/dist exists. Behind a reverse proxy that serves the
+  // static files itself, the directory is simply absent and this is skipped.
+  const webDist = resolveWebDist();
+  if (webDist) {
+    app.use(express.static(webDist, { index: false, maxAge: '1h' }));
+    app.get(/^\/(?!api(\/|$)).*/, (_req, res, next) => {
+      res.sendFile(path.join(webDist, 'index.html'), (err) => err && next(err));
+    });
+  }
+
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
+}
+
+function resolveWebDist(): string | undefined {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    process.env.WEB_DIST_DIR,
+    path.resolve(here, '../../web/dist'), // apps/api/dist -> apps/web/dist
+    path.resolve(here, '../../../web/dist'), // apps/api/src/app.ts (dev)
+  ];
+  return candidates.find((dir): dir is string => !!dir && existsSync(path.join(dir, 'index.html')));
 }

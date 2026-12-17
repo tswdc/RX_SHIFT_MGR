@@ -58,6 +58,10 @@ Notes for maintainers:
   assignment, swap marker rules, token/email log rules) is also enforced by the database.
 - Run the tests against either engine by pointing `TEST_DATABASE_URL` at it.
 
+## Deploying on Plesk
+
+No shell needed: see [docs/DEPLOY_PLESK.md](docs/DEPLOY_PLESK.md).
+
 ## Scripts
 
 | Command              | What it does                                                                        |

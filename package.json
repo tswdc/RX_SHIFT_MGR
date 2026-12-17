@@ -25,7 +25,10 @@
     "db:migrate": "npm run db:migrate -w @rx/api",
     "db:deploy": "npm run db:deploy -w @rx/api",
     "db:seed": "npm run db:seed -w @rx/api",
-    "db:studio": "npm run db:studio -w @rx/api"
+    "db:studio": "npm run db:studio -w @rx/api",
+    "start": "npm run start -w @rx/api",
+    "env:check": "node scripts/check-env.mjs",
+    "plesk:release": "npm run env:check && npm run build && npm run db:deploy"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

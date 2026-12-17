@@ -8,8 +8,10 @@ import { prisma } from './lib/prisma';
 // Fail at startup, not on the first email, if the token vault key is unusable.
 getTokenCipher();
 
-const server = createApp().listen(env.API_PORT, () => {
-  logger.info(`API listening on http://localhost:${env.API_PORT}`);
+// Hosts such as Plesk/Passenger inject PORT (or a socket path); API_PORT is the fallback.
+const port = process.env.PORT ?? env.API_PORT;
+const server = createApp().listen(port, () => {
+  logger.info(`API listening on ${port}`);
 });
 
 const jobs = startJobs();
