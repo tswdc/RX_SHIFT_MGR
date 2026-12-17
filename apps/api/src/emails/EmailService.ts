@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { env } from '../config/env';
+import { isKnownRequestError } from '../lib/db';
 import { logger } from '../lib/logger';
 import { prisma } from '../lib/prisma';
-import { Prisma, type EmailNotificationType, type EmailProvider } from '../generated/prisma/client';
+import { type EmailNotificationType, type EmailProvider } from '../generated/prisma/client';
 import { applyNotice } from './layout';
 import {
   createGraphDelegatedProvider,
@@ -105,10 +106,7 @@ export function createEmailService(deps: EmailServiceDeps): EmailService {
       const row = await prisma.emailNotificationLog.create({ data, select: { id: true } });
       return { logId: row.id, priorAttempts: 0 };
     } catch (err) {
-      const duplicate =
-        err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === 'P2002' &&
-        email.idempotencyKey;
+      const duplicate = isKnownRequestError(err) && err.code === 'P2002' && email.idempotencyKey;
       if (!duplicate) throw err;
     }
 

@@ -24,6 +24,7 @@ import {
   todayLocal,
   zonedInstant,
 } from '../../lib/time';
+import { lockRowsById } from '../../lib/db';
 import type { Prisma } from '../../generated/prisma/client';
 import { cancelPendingSwapsForAssignments } from '../swaps/swaps.service';
 import {
@@ -42,7 +43,7 @@ async function getTag(db: Tx | typeof prisma, tagId: string) {
 }
 
 async function lockShift(tx: Tx, id: string): Promise<ShiftWithRelations> {
-  await tx.$queryRaw`SELECT "id" FROM "Shift" WHERE "id" = ${id}::uuid FOR UPDATE`;
+  await lockRowsById(tx, 'Shift', [id]);
   const shift = await tx.shift.findUnique({ where: { id }, include: shiftInclude });
   if (!shift) throw notFound('Shift not found');
   return shift;

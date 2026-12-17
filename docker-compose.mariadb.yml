@@ -1,0 +1,27 @@
+# Local MariaDB for development and tests (local only; the root password comes from MARIADB_ROOT_PASSWORD in your .env).
+#   docker compose -f docker-compose.mariadb.yml up -d
+# Then in .env:
+#   DATABASE_URL=mysql://root:<MARIADB_ROOT_PASSWORD>@localhost:3306/rx_shift_mgr
+#   TEST_DATABASE_URL=mysql://root:<MARIADB_ROOT_PASSWORD>@localhost:3306/rx_shift_mgr_test
+services:
+  mariadb:
+    image: mariadb:11
+    container_name: rx-shift-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-rx_shift_mgr}
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    ports:
+      - '3306:3306'
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      # Creates the disposable database used by `npm test`.
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  mariadb-data:

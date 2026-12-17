@@ -3,6 +3,7 @@ import { TERMS_VERSION, type Role } from '@rx/shared';
 import supertest from 'supertest';
 import { createApp } from '../app';
 import { unauthorized } from '../lib/errors';
+import { isMysql } from '../lib/db';
 import { prisma } from '../lib/prisma';
 import type { TokenVerifier } from '../modules/auth/tokenVerifier';
 
@@ -20,10 +21,24 @@ export const api = () => supertest(createApp({ verifyToken: fakeVerifier }));
 
 export const bearer = (oid: string, email = '', name = '') => `Bearer test|${oid}|${email}|${name}`;
 
+const TABLES = [
+  'AuditLog',
+  'EmailNotificationLog',
+  'UserOAuthToken',
+  'ShiftSwapRequest',
+  'ShiftAssignment',
+  'Shift',
+  'ShiftTag',
+  'User',
+];
+
 export async function resetDatabase(): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    'TRUNCATE "AuditLog", "EmailNotificationLog", "UserOAuthToken", "ShiftSwapRequest", "ShiftAssignment", "Shift", "ShiftTag", "User" CASCADE',
-  );
+  if (isMysql) {
+    // TRUNCATE is refused on tables that foreign keys reference; delete child-first instead.
+    for (const table of TABLES) await prisma.$executeRawUnsafe(`DELETE FROM \`${table}\``);
+    return;
+  }
+  await prisma.$executeRawUnsafe(`TRUNCATE ${TABLES.map((t) => `"${t}"`).join(', ')} CASCADE`);
 }
 
 export interface TestUser {

@@ -1,3 +1,4 @@
+import { insensitive } from '../../lib/db';
 import type { Role } from '@rx/shared';
 import { forbidden } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
@@ -65,7 +66,7 @@ export async function resolveUser(
 
   if (!user && identity.email) {
     const byEmail = await prisma.user.findFirst({
-      where: { email: { equals: identity.email, mode: 'insensitive' } },
+      where: { email: { equals: identity.email, ...insensitive } },
     });
     if (byEmail) {
       if (byEmail.azureAdObjectId && byEmail.azureAdObjectId !== identity.objectId) {

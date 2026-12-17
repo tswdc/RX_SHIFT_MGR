@@ -30,6 +30,7 @@ import {
   zonedInstant,
 } from '../../lib/time';
 import { generateActionToken, tokenMatches } from '../../lib/tokens';
+import { lockRowsById } from '../../lib/db';
 import type { Prisma } from '../../generated/prisma/client';
 import {
   findOverlappingAssignment,
@@ -280,7 +281,7 @@ async function assertSwapAllowed(
 /** Row-lock assignments in id order (deadlock-free) and load them. */
 async function lockAssignments(tx: Tx, ids: string[]): Promise<Map<string, LoadedAssignment>> {
   const sorted = [...new Set(ids)].sort();
-  await tx.$queryRaw`SELECT "id" FROM "ShiftAssignment" WHERE "id" = ANY(${sorted}::uuid[]) ORDER BY "id" FOR UPDATE`;
+  await lockRowsById(tx, 'ShiftAssignment', sorted);
   const rows = await tx.shiftAssignment.findMany({
     where: { id: { in: sorted } },
     include: assignmentInclude,
@@ -289,7 +290,7 @@ async function lockAssignments(tx: Tx, ids: string[]): Promise<Map<string, Loade
 }
 
 async function lockSwap(tx: Tx, id: string): Promise<LoadedSwap> {
-  await tx.$queryRaw`SELECT "id" FROM "ShiftSwapRequest" WHERE "id" = ${id}::uuid FOR UPDATE`;
+  await lockRowsById(tx, 'ShiftSwapRequest', [id]);
   const request = await tx.shiftSwapRequest.findUnique({ where: { id }, include: swapInclude });
   if (!request) throw notFound('Swap request not found');
   return request;

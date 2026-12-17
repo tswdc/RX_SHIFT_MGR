@@ -2,17 +2,8 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 import type { ApiErrorBody } from '@rx/shared';
 import { MulterError } from 'multer';
 import { AppError, notFound } from '../lib/errors';
-import { Prisma } from '../generated/prisma/client';
-
-interface DriverCause {
-  originalCode?: string;
-  originalMessage?: string;
-}
-
-function driverCause(error: Prisma.PrismaClientKnownRequestError): DriverCause | undefined {
-  const meta = error.meta as { driverAdapterError?: { cause?: DriverCause } } | undefined;
-  return meta?.driverAdapterError?.cause;
-}
+import type { Prisma } from '../generated/prisma/client';
+import { causeMessage, driverCause, isKnownRequestError, isRuleViolation } from '../lib/db';
 
 /** Translate database errors (including our rule-enforcing triggers) into HTTP errors. */
 function fromPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError | undefined {
@@ -24,7 +15,7 @@ function fromPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError 
         'ALREADY_EXISTS',
         'A record with the same unique value already exists',
         {
-          constraint: cause?.originalMessage,
+          constraint: causeMessage(cause),
         },
       );
     case 'P2025':
@@ -32,12 +23,12 @@ function fromPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError 
     case 'P2003':
       return new AppError(409, 'IN_USE', 'The record is referenced by other records');
   }
-  if (cause?.originalCode === '23514') {
+  if (isRuleViolation(cause)) {
     // Check constraints and the business-rule triggers in the init migration.
     return new AppError(
       409,
       'RULE_VIOLATION',
-      cause.originalMessage ?? 'A business rule was violated',
+      causeMessage(cause) ?? 'A business rule was violated',
     );
   }
   return undefined;
@@ -51,7 +42,7 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
   let appError: AppError | undefined;
 
   if (err instanceof AppError) appError = err;
-  else if (err instanceof Prisma.PrismaClientKnownRequestError) appError = fromPrismaError(err);
+  else if (isKnownRequestError(err)) appError = fromPrismaError(err);
   else if (err instanceof MulterError) {
     appError =
       err.code === 'LIMIT_FILE_SIZE'

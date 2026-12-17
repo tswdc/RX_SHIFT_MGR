@@ -1,11 +1,10 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { createPrismaClient } from '../src/lib/prismaClient';
 
 // Idempotent baseline data: the two standard shift tags and the first admin.
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error('DATABASE_URL is not set');
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const prisma = createPrismaClient(connectionString);
 
 const shiftTags = [
   {
