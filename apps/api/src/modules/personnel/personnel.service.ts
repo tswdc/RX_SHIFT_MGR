@@ -1,3 +1,4 @@
+import { ident, insensitive, sql } from '../../lib/db';
 import type {
   CoworkerDto,
   createPersonnelSchema,
@@ -36,8 +37,8 @@ export async function listPersonnel(query: ListQuery): Promise<Paginated<Personn
     ...(query.isActive !== undefined && { isActive: query.isActive }),
     ...(query.search && {
       OR: [
-        { fullName: { contains: query.search, mode: 'insensitive' } },
-        { email: { contains: query.search, mode: 'insensitive' } },
+        { fullName: { contains: query.search, ...insensitive } },
+        { email: { contains: query.search, ...insensitive } },
       ],
     }),
   };
@@ -73,7 +74,7 @@ export async function getPersonnel(id: string): Promise<PersonnelDto> {
 async function assertEmailAvailable(tx: Tx, email: string, exceptId?: string): Promise<void> {
   const existing = await tx.user.findFirst({
     where: {
-      email: { equals: email, mode: 'insensitive' },
+      email: { equals: email, ...insensitive },
       ...(exceptId && { NOT: { id: exceptId } }),
     },
     select: { id: true },
@@ -96,8 +97,9 @@ export async function createPersonnel(data: CreateData): Promise<PersonnelDto> {
  * Locks the admin rows so two concurrent demotions cannot both pass the check.
  */
 export async function assertActiveAdminRemains(tx: Tx, removingIds: string[]): Promise<void> {
-  const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT "id" FROM "User" WHERE "role" = 'ADMIN' AND "isActive" = true FOR UPDATE`;
+  const rows = await tx.$queryRaw<{ id: string }[]>(
+    sql`SELECT ${ident('id')} FROM ${ident('User')} WHERE ${ident('role')} = 'ADMIN' AND ${ident('isActive')} = true FOR UPDATE`,
+  );
   const remaining = rows.filter((row) => !removingIds.includes(row.id));
   if (remaining.length === 0) {
     throw conflict('At least one active administrator must remain');

@@ -19,9 +19,9 @@ fair automatic assignment that balances Morning/Evening shifts, and shift swaps
  │  auth → RBAC guard → zod validation → service│  @azure/msal-node: confidential client (Graph)
  │  node-cron: reminders (15 min), swap expiry │  nodemailer: transactional email
  └───────────────┬───────────────────────────┘
-                 │ Prisma 7 (driver adapter: pg)
+                 │ Prisma 7 (driver adapter: pg / mariadb)
  ┌───────────────▼───────────────────────────┐
- │ PostgreSQL 16+                              │  constraints + triggers enforce the
+ │ PostgreSQL 16+ (or MySQL 8+ / MariaDB)      │  constraints + triggers enforce the
  │                                             │  business rules as a last line of defence
  └───────────────────────────────────────────┘
 ```

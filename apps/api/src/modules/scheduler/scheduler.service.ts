@@ -2,7 +2,9 @@ import type { AutoAssignResult, autoAssignSchema } from '@rx/shared';
 import type { z } from 'zod';
 import { sendEmails } from '../../emails/mailer';
 import { assignmentsEmail, type ShiftInfo } from '../../emails/templates';
+import { acquireTxAdvisoryLock, ident, sql } from '../../lib/db';
 import { prisma } from '../../lib/prisma';
+import type { Prisma } from '../../generated/prisma/client';
 import { hours, localRange } from '../../lib/time';
 import { assignFairly } from './fairAssign';
 
@@ -22,9 +24,20 @@ export async function autoAssign(
 
   const { result, notifications } = await prisma.$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('rx-shift-mgr:auto-assign'))`;
-      await tx.$queryRaw`
-        SELECT "id" FROM "Shift" WHERE "startTime" >= ${periodStart} AND "startTime" < ${periodEnd} FOR UPDATE`;
+      const releaseAdvisoryLock = await acquireTxAdvisoryLock(tx, 'rx-shift-mgr:auto-assign');
+      try {
+        return await assignInTransaction(tx);
+      } finally {
+        await releaseAdvisoryLock();
+      }
+    },
+    { timeout: 60_000 },
+  );
+  async function assignInTransaction(tx: Prisma.TransactionClient) {
+    {
+      await tx.$queryRaw(
+        sql`SELECT ${ident('id')} FROM ${ident('Shift')} WHERE ${ident('startTime')} >= ${periodStart} AND ${ident('startTime')} < ${periodEnd} FOR UPDATE`,
+      );
 
       // Sequential: a transaction runs on one connection, which can't run queries in parallel.
       const shifts = await tx.shift.findMany({
@@ -140,9 +153,8 @@ export async function autoAssign(
         return person ? [{ person, shifts: list }] : [];
       });
       return { result, notifications: recipients };
-    },
-    { timeout: 60_000 },
-  );
+    }
+  }
 
   if (!input.dryRun && input.notify) {
     await sendEmails(

@@ -260,10 +260,16 @@ describe('idempotency', () => {
   it('reclaims a message left QUEUED by a crashed process', async () => {
     const { service, app } = build();
     const key = idempotencyKey('stale');
-    await prisma.$executeRaw`
-      INSERT INTO "EmailNotificationLog"
-        ("id","notificationType","recipientEmail","subject","providerUsed","idempotencyKey","updatedAt")
-      VALUES (gen_random_uuid(),'SHIFT_REMINDER',${bob.email},'s','GRAPH_API_APP',${key}, now() - interval '1 hour')`;
+    await prisma.emailNotificationLog.create({
+      data: {
+        notificationType: 'SHIFT_REMINDER',
+        recipientEmail: bob.email,
+        subject: 's',
+        providerUsed: 'GRAPH_API_APP',
+        idempotencyKey: key,
+        updatedAt: new Date(Date.now() - 3_600_000),
+      },
+    });
     expect((await service.send(reminder(key))).status).toBe('SENT');
     expect(app.sent).toHaveLength(1);
   });

@@ -1,3 +1,4 @@
+import { insensitive } from '../../lib/db';
 import type { AuditPage } from '@rx/shared';
 import { listAuditQuerySchema } from '@rx/shared';
 import type { z } from 'zod';
@@ -71,12 +72,12 @@ export async function listAuditLogs(
   const { pageSize, userId, action, search, from, to, cursor } = query;
   const and: Prisma.AuditLogWhereInput[] = [];
   if (userId) and.push({ userId });
-  if (action) and.push({ action: { contains: action, mode: 'insensitive' } });
+  if (action) and.push({ action: { contains: action, ...insensitive } });
   if (search) {
     and.push({
       OR: [
-        { actorName: { contains: search, mode: 'insensitive' } },
-        { actorEmail: { contains: search, mode: 'insensitive' } },
+        { actorName: { contains: search, ...insensitive } },
+        { actorEmail: { contains: search, ...insensitive } },
       ],
     });
   }
