@@ -41,6 +41,22 @@ TOKEN_ENCRYPTION_KEY_HEX=<same key the app uses>   # optional: proves every stor
    `rx_shift_mgr`), switch `DATABASE_URL` to the `mysql://` URL, start the API.
 5. Later check: `... -- --verify` compares both sides again without writing.
 
+## Making an importable `.sql` file (phpMyAdmin / Plesk, no shell)
+
+With only a `pg_dump -Fc` file: restore it into a scratch PostgreSQL (use a `pg_restore` at least as
+new as the one that made the dump), then run
+
+```
+... -- --emit-sql --out rx_shift_mariadb.sql
+```
+
+It runs the same preflight checks, then writes one file: tables and keys, the data, then the CHECK
+constraints and triggers (wrapped in `DELIMITER` blocks), and the Prisma migration history row.
+Triggers come after the data on purpose: the swap-request insert trigger describes a NEW request,
+so it would reject historical ACCEPTED requests whose assignments have since changed hands.
+Import it into an EMPTY utf8mb4 database. Non-ASCII text is written as hex literals, so the
+importer's charset setting cannot corrupt it. `--data-only` skips the schema and triggers.
+
 ## What it does and checks
 
 - Preflight on PostgreSQL: values that MariaDB would reject (over-length text, bad enum, NUL,
@@ -51,6 +67,9 @@ TOKEN_ENCRYPTION_KEY_HEX=<same key the app uses>   # optional: proves every stor
   verifies inside that transaction (row counts, order-independent content checksums, invariants,
   token decryption) and commits only if everything matches. Otherwise it rolls back.
 - Existing rows in the target are refused unless `--truncate` is given.
+- Known limit: `--load` inserts into a database that already has the triggers, so historical
+  `ACCEPTED` swap requests are rejected by `ShiftSwapRequest_integrity_ins_trg`. Use `--emit-sql`
+  (triggers created after the data) for data that contains accepted swaps.
 - Instants are stored as UTC `DATETIME(3)`; the session time zone is `+00:00`.
 
 ## Rollback

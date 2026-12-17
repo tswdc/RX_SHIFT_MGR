@@ -6,6 +6,8 @@
  *   --dry-run   read PostgreSQL only: preflight checks, counts, checksums
  *   --load      preflight, then load MariaDB in ONE transaction, verify inside it,
  *               and commit only if everything matches
+ *   --emit-sql  write an importable .sql file (schema, data, triggers) instead of connecting to
+ *               MariaDB: --out <file> [--data-only] [--no-prisma-history]
  *   --verify    compare an already-loaded MariaDB with PostgreSQL (read-only)
  *   --truncate  with --load: delete the eight app tables in the target first
  *   --confirm-target <db>  required with --load; must equal the target database name
@@ -17,7 +19,8 @@
  *   TOKEN_ENCRYPTION_KEY_HEX   optional: also proves every stored token decrypts
  * Connection strings and row contents are never printed or written to the report.
  */
-import { writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { config as loadEnv } from 'dotenv';
 import mariadb, { type Connection } from 'mariadb';
 import pg from 'pg';
@@ -34,6 +37,7 @@ import {
   targetDatabaseName,
   toMyParam,
 } from './convert';
+import { insertStatements, prismaHistorySql, splitMigration, wrapTriggers } from './emitSql';
 import { TABLES, type Col, type TableSpec } from './spec';
 
 loadEnv({ path: '.env.migrate', quiet: true });
@@ -87,13 +91,16 @@ function parseArgs(argv: string[]) {
     const i = argv.indexOf(f);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  const modes = ['--dry-run', '--load', '--verify'].filter(has);
+  const modes = ['--dry-run', '--load', '--verify', '--emit-sql'].filter(has);
   if (modes.length !== 1) throw new Error('Choose exactly one of --dry-run, --load, --verify');
   return {
     mode: modes[0]!.slice(2),
     truncate: has('--truncate'),
     confirmTarget: val('--confirm-target'),
     reportPath: val('--report'),
+    out: val('--out'),
+    dataOnly: has('--data-only'),
+    noPrismaHistory: has('--no-prisma-history'),
   };
 }
 
@@ -340,6 +347,59 @@ function compareDigests(): void {
   }
 }
 
+// ------------------------------------------------------------------ emit-sql
+
+async function emitSql(
+  client: pg.Client,
+  out: string,
+  opts: { dataOnly: boolean; noPrismaHistory: boolean },
+): Promise<void> {
+  const migrationName = '20261217000000_init';
+  const migrationPath = new URL(
+    `../../prisma/mysql/migrations/${migrationName}/migration.sql`,
+    import.meta.url,
+  );
+  const migration = readFileSync(migrationPath, 'utf8');
+  const { schema, rules } = splitMigration(migration);
+  const parts: string[] = [
+    '-- RX Shift Manager: MariaDB import generated from a PostgreSQL snapshot.',
+    `-- Generated ${new Date().toISOString()}. Import into an EMPTY utf8mb4 database.`,
+    '-- Order: tables and keys, data, then CHECK constraints and triggers (so the rules',
+    '-- are applied to the imported rows, and historical swap requests are not rejected).',
+    '',
+    'SET NAMES utf8mb4;',
+    "SET time_zone = '+00:00';",
+    '',
+  ];
+  if (!opts.dataOnly) parts.push(schema, '');
+  parts.push('-- Data', 'START TRANSACTION;');
+  for (const t of TABLES) {
+    const rows: (string | number | null)[][] = [];
+    for await (const row of pgRows(client, t))
+      rows.push(t.cols.map((c) => toMyParam(c, row[c.name])));
+    if (rows.length > 0)
+      parts.push(`-- ${t.name}: ${rows.length} rows`, ...insertStatements(t, rows));
+  }
+  parts.push('COMMIT;', '');
+  if (!opts.dataOnly) {
+    parts.push(wrapTriggers(rules), '');
+    if (!opts.noPrismaHistory) {
+      parts.push(
+        '-- Prisma migration history, so `prisma migrate deploy` treats the baseline as applied.',
+        prismaHistorySql(
+          migrationName,
+          migration,
+          randomUUID(),
+          new Date().toISOString().replace('T', ' ').replace('Z', ''),
+        ),
+        '',
+      );
+    }
+  }
+  writeFileSync(out, parts.join('\n'), 'utf8');
+  console.log(`Wrote ${out}`);
+}
+
 // ----------------------------------------------------------------------- main
 
 async function main(): Promise<void> {
@@ -357,6 +417,10 @@ async function main(): Promise<void> {
 
     if (args.mode === 'dry-run') {
       // nothing else to do
+    } else if (args.mode === 'emit-sql') {
+      if (!args.out) throw new Error('Pass --out <file>');
+      if (report.errors.length === 0) await emitSql(pgClient, args.out, args);
+      else console.log('Preflight found errors; no file was written.');
     } else if (args.mode === 'verify') {
       const { conn } = await connectMy();
       try {
