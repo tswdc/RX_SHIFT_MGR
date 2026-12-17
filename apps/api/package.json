@@ -20,6 +20,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:validate": "prisma validate",
+    "db:migrate-pg-to-mysql": "tsx scripts/pg-to-mysql/index.ts",
+    "test:migration": "tsx --test scripts/pg-to-mysql/*.test.ts",
     "postinstall": "npm run db:generate"
   },
   "dependencies": {
@@ -57,6 +59,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "mariadb": "^3.5.4",
     "pino-pretty": "^13.2.0",
     "prisma": "^7.10.1",
     "supertest": "^7.3.1",

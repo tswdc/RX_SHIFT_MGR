@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "prisma", "prisma.config.ts", "tsup.config.ts", "vitest.config.ts"]
+  "include": ["src", "scripts/pg-to-mysql", "prisma", "prisma.config.ts", "tsup.config.ts", "vitest.config.ts"]
 }
