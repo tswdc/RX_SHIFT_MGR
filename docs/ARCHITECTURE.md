@@ -155,7 +155,13 @@ _"This swap request was cancelled by the requester."_
 When an admin moves, deletes or unassigns a shift, pending swaps on it are
 cancelled and both people are told why. Moving a shift also re-arms reminders.
 
-### Background jobs (`CRON_ENABLED=true`, run on one instance)
+### Background jobs (`CRON_ENABLED=true`, or HTTP triggers with `CRON_SECRET`)
+
+Jobs run either in-process (node-cron, `CRON_ENABLED=true`) or when an external
+scheduler calls `GET|POST /api/cron/run[/<job>]` with `CRON_SECRET` (Plesk
+Scheduled Tasks; see `DEPLOY_PLESK.md`). Both paths go through `runJob`, which
+holds a database lock per job (PostgreSQL advisory lock / MySQL `GET_LOCK`), so
+overlapping triggers or extra app copies skip instead of running twice.
 
 - **Reminders** (`REMINDER_CRON`, every 15 min): assignments whose shift starts
   between now + 23 h 45 m and now + 24 h 15 m with `reminderSent = false`.

@@ -1,47 +1,33 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import { env } from '../config/env';
 import { logger } from '../lib/logger';
-import { expireOverdueSwapRequests } from '../modules/swaps/swaps.service';
-import { sendShiftReminders } from './reminders';
+import { runJob, type JobName } from './registry';
 
-function guarded(name: string, job: () => Promise<unknown>): () => Promise<void> {
-  let running = false;
+/** node-cron tick: runs under the same DB lock as the HTTP triggers. */
+function tick(name: JobName): () => Promise<void> {
   return async () => {
-    if (running) return; // never overlap a slow run with the next tick
-    running = true;
-    try {
-      await job();
-    } catch (err) {
-      logger.error({ err, job: name }, 'Background job failed');
-    } finally {
-      running = false;
-    }
+    await runJob(name);
   };
 }
 
-/** Start the background jobs (only when CRON_ENABLED=true; run them on one instance). */
+/**
+ * Start the in-process jobs (only when CRON_ENABLED=true). Hosts that idle the app
+ * (Plesk/Passenger) should leave this false and use the /api/cron endpoints instead.
+ */
 export function startJobs(): ScheduledTask[] {
   if (!env.CRON_ENABLED) {
     logger.info('Background jobs disabled (CRON_ENABLED=false)');
     return [];
   }
   const tasks = [
-    cron.schedule(
-      env.REMINDER_CRON,
-      guarded('shift-reminders', () => sendShiftReminders()),
-      {
-        name: 'shift-reminders',
-        noOverlap: true,
-      },
-    ),
-    cron.schedule(
-      env.SWAP_EXPIRY_CRON,
-      guarded('swap-expiry', () => expireOverdueSwapRequests()),
-      {
-        name: 'swap-expiry',
-        noOverlap: true,
-      },
-    ),
+    cron.schedule(env.REMINDER_CRON, tick('shift-reminders'), {
+      name: 'shift-reminders',
+      noOverlap: true,
+    }),
+    cron.schedule(env.SWAP_EXPIRY_CRON, tick('swap-expiry'), {
+      name: 'swap-expiry',
+      noOverlap: true,
+    }),
   ];
   logger.info(
     { reminders: env.REMINDER_CRON, swapExpiry: env.SWAP_EXPIRY_CRON },
