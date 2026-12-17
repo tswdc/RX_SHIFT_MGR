@@ -32,7 +32,7 @@ describe('personnel import', () => {
 
     const res = await upload(csv, 'staff.csv');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(res.body).toMatchObject({
       dryRun: false,
       totalRows: 4,
       created: 2,
@@ -40,6 +40,12 @@ describe('personnel import', () => {
       unchanged: 1,
       errors: [],
     });
+    expect(res.body.rows.map((r: { action: string }) => r.action)).toEqual([
+      'create',
+      'update',
+      'unchanged',
+      'create',
+    ]);
 
     const existing = await prisma.user.findUniqueOrThrow({
       where: { email: 'existing@pharmacy.test' },

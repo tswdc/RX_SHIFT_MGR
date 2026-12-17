@@ -72,7 +72,7 @@ describe('swap mail', () => {
     expect(delegated.sent).toHaveLength(1);
     expect(delegated.sent[0]).toMatchObject({
       to: bob.email,
-      subject: 'Shift swap request from Alice',
+      subject: 'แจ้งขอแลกเวรร้านยาจาก Alice',
     });
     // Agree / Decline links survive, as 48px tap targets.
     expect(delegated.sent[0]?.html).toContain('decision=accept');

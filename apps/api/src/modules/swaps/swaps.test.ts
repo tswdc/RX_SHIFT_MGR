@@ -510,13 +510,20 @@ describe('monthly swap limit', () => {
   });
 });
 
+/** A date range around now; the analytics API rejects ranges over 366 days. */
+function swapRange() {
+  const day = (offset: number) =>
+    new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  return { from: day(-2), to: day(2) };
+}
+
 describe('swap history on the summary page', () => {
   it('shows pharmacists only their own swaps and admins all of them', async () => {
     const admin = await createUser('ADMIN');
     const { mine, theirs } = await setup();
     expect((await request(alice, mine.id, theirs.id)).status).toBe(201);
 
-    const range = { from: '2000-01-01', to: '2100-01-01' };
+    const range = swapRange();
     const history = (who: TestUser) =>
       api().get('/api/analytics/swaps').set('Authorization', who.auth).query(range);
 
@@ -538,7 +545,7 @@ describe('swap history on the summary page', () => {
       const res = await api()
         .get('/api/analytics/summary/export')
         .set('Authorization', who.auth)
-        .query({ from: '2000-01-01', to: '2100-01-01' })
+        .query(swapRange())
         .buffer(true)
         .parse((r, cb) => {
           const chunks: Buffer[] = [];

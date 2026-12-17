@@ -52,7 +52,7 @@ describe('auto-assign', () => {
     expect(res.body.assignments).toHaveLength(24);
     expect(res.body.unfilled).toEqual([]);
     for (const tally of res.body.tallies) {
-      expect(tally).toMatchObject({ byTag: { 'ช่วงเช้า': 3, 'ช่วงเย็น': 3 }, total: 6 });
+      expect(tally).toMatchObject({ byTag: { ช่วงเช้า: 3, ช่วงเย็น: 3 }, total: 6 });
     }
     expect(await prisma.shiftAssignment.count()).toBe(24);
     expect(testOutbox.map((m) => m.to).sort()).toEqual(pharmacists.map((p) => p.email).sort());
@@ -67,10 +67,11 @@ describe('auto-assign', () => {
       seatsFilled: 24,
       seatsOpen: 0,
       understaffedShifts: 0,
+      hours: 192,
     });
     expect(summary.body.perPharmacist).toHaveLength(4);
     expect(summary.body.perPharmacist[0]).toMatchObject({
-      byTag: { 'ช่วงเช้า': 3, 'ช่วงเย็น': 3 },
+      byTag: { ช่วงเช้า: 3, ช่วงเย็น: 3 },
       total: 6,
     });
   });
@@ -128,7 +129,7 @@ describe('analytics', () => {
       understaffedShifts: 1,
     });
     expect(res.body.byTag[0]).toMatchObject({ name: 'ช่วงเย็น', shifts: 1 });
-    expect(res.body.mine).toEqual({ byTag: { 'ช่วงเย็น': 1 }, total: 1 });
+    expect(res.body.mine).toEqual({ byTag: { ช่วงเย็น: 1 }, total: 1, hours: 8 });
     expect(res.body.perPharmacist).toBeUndefined();
   });
 });
@@ -144,7 +145,7 @@ describe('reminder worker', () => {
 
     expect(await sendShiftReminders()).toEqual({ sent: 2, failed: 0 });
     expect(testOutbox.map((m) => m.to).sort()).toEqual([p(0).email, p(1).email].sort());
-    expect(testOutbox[0]?.subject).toMatch(/Upcoming shift tomorrow/);
+    expect(testOutbox[0]?.subject).toMatch(/แจ้งเตือนเวรร้านยา/);
     expect(testOutbox.find((m) => m.to === p(0).email)?.text).toMatch(/Ben/);
     expect(
       (await prisma.shiftAssignment.findUniqueOrThrow({ where: { id: a.id } })).reminderSent,
