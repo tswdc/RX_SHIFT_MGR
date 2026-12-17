@@ -8,8 +8,9 @@ import { prisma } from './lib/prisma';
 // Fail at startup, not on the first email, if the token vault key is unusable.
 getTokenCipher();
 
-// Hosts such as Plesk/Passenger inject PORT (or a socket path); API_PORT is the fallback.
-const port = process.env.PORT ?? env.API_PORT;
+// An explicit API_PORT always wins (pm2/systemd/Docker setups). Only when it is unset do we
+// honour PORT, which hosts such as Plesk/Passenger inject (a number or a socket path).
+const port = process.env.API_PORT ? env.API_PORT : (process.env.PORT ?? env.API_PORT);
 const server = createApp().listen(port, () => {
   logger.info(`API listening on ${port}`);
 });
