@@ -9,7 +9,15 @@ The API also serves the built web app, so one Node.js application covers the who
 - A MySQL 8 / MariaDB 10.6+ database created in Plesk (utf8mb4 / `utf8mb4_unicode_ci`), with its user and password.
 - Upload (or Git-deploy) the repository to a folder such as `/httpdocs/rx` (the _application root_).
 
-## 2. Create `.env` (File Manager)
+## 2. Configuration: `.env` file or Plesk environment variables
+
+Settings can come from a `.env` file, from the panel's **Custom environment variables**, or both. Variables set in
+the panel always win over `.env` (the app, Prisma and `db:seed` never overwrite variables that already exist).
+`npm run env:check` prints which source `DATABASE_URL` came from. If it reports `DATABASE_URL is not set` while the panel
+has it, your Plesk version does not pass the variables to **Run script**: put them in `.env` instead (the web build
+also reads `VITE_*` from either place). Do not keep different values in both.
+
+### Using a `.env` file (File Manager)
 
 In the application root copy `.env.example` to `.env` and edit it. Set at least:
 
