@@ -42,29 +42,24 @@ export function swapRequestEmail(args: {
     appUrl(
       `/swaps/respond?requestId=${encodeURIComponent(args.requestId)}&token=${encodeURIComponent(args.token)}&decision=${decision}`,
     );
-  return message(
-    'SWAP_REQUEST',
-    args.target,
-    `แจ้งขอแลกเวรร้านยาจาก ${args.requester.fullName}`,
-    {
-      preheader: `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ.`,
-      heading: 'คำขอแลกเปลี่ยนเวรร้านยา',
-      paragraphs: [
-        `เรียน ${args.target.fullName},`,
-        `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ สามารถแลกเปลี่ยนได้เพียงครั้งเดียวเท่านั้น`,
-      ],
-      details: [
-        ['คุณจะต้องไปปฏิบัติงาน', describe(args.requesterShift)],
-        ['ผู้ร้องขอจะไปปฏิบัติงาน', describe(args.targetShift)],
-        ['ตอบรับภายในวันเวลา', formatInstant(args.expiresAt)],
-      ],
-      buttons: [
-        { label: 'ยอมรับ', url: link('accept') },
-        { label: 'ปฏิเสธ', url: link('decline'), variant: 'secondary' },
-      ],
-      footnote: 'คุณจะถูกขอให้ยืนยันก่อนที่จะมีการเปลี่ยนแปลงใดๆ เกิดขึ้น',
-    },
-  );
+  return message('SWAP_REQUEST', args.target, `แจ้งขอแลกเวรร้านยาจาก ${args.requester.fullName}`, {
+    preheader: `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ.`,
+    heading: 'คำขอแลกเปลี่ยนเวรร้านยา',
+    paragraphs: [
+      `เรียน ${args.target.fullName},`,
+      `${args.requester.fullName} มีความประสงค์แลกเวรร้านยากับคุณ สามารถแลกเปลี่ยนได้เพียงครั้งเดียวเท่านั้น`,
+    ],
+    details: [
+      ['คุณจะต้องไปปฏิบัติงาน', describe(args.requesterShift)],
+      ['ผู้ร้องขอจะไปปฏิบัติงาน', describe(args.targetShift)],
+      ['ตอบรับภายในวันเวลา', formatInstant(args.expiresAt)],
+    ],
+    buttons: [
+      { label: 'ยอมรับ', url: link('accept') },
+      { label: 'ปฏิเสธ', url: link('decline'), variant: 'secondary' },
+    ],
+    footnote: 'คุณจะถูกขอให้ยืนยันก่อนที่จะมีการเปลี่ยนแปลงใดๆ เกิดขึ้น',
+  });
 }
 
 /**
@@ -81,28 +76,19 @@ export function swapCancelledEmail(args: {
 }): EmailMessage {
   const isRequester = args.recipient.email === args.requester.email;
   const other = isRequester ? args.target : args.requester;
-  return message(
-    'SWAP_CANCELLED',
-    args.recipient,
-    `ยกเลิกการแลกเวรร้านยาจาก ${other.fullName}`,
-    {
-      preheader: 'ยกเลิกการแลกเวรร้านยา',
-      heading: 'คำขอการแลกเวรร้านยาถูกยกเลิก',
-      paragraphs: [
-        `เรียน ${args.recipient.fullName},`,
-        args.reason ??
-          `${args.requester.fullName} ยกเลิกคำขอการแลกเวรร้านยา คุณไม่ต้องดำเนินการใด ๆ`,
-      ],
-      details: [
-        ['เวรร้านยา ', describe(isRequester ? args.requesterShift : args.targetShift)],
-        [
-          `${other.fullName}`,
-          describe(isRequester ? args.targetShift : args.requesterShift),
-        ],
-      ],
-      buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
-    },
-  );
+  return message('SWAP_CANCELLED', args.recipient, `ยกเลิกการแลกเวรร้านยาจาก ${other.fullName}`, {
+    preheader: 'ยกเลิกการแลกเวรร้านยา',
+    heading: 'คำขอการแลกเวรร้านยาถูกยกเลิก',
+    paragraphs: [
+      `เรียน ${args.recipient.fullName},`,
+      args.reason ?? `${args.requester.fullName} ยกเลิกคำขอการแลกเวรร้านยา คุณไม่ต้องดำเนินการใด ๆ`,
+    ],
+    details: [
+      ['เวรร้านยา ', describe(isRequester ? args.requesterShift : args.targetShift)],
+      [`${other.fullName}`, describe(isRequester ? args.targetShift : args.requesterShift)],
+    ],
+    buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
+  });
 }
 
 /** To both parties: the swap went through. */
@@ -178,48 +164,32 @@ export function shiftReminderEmail(args: {
   shift: ShiftInfo;
   coworkers: string[];
 }): EmailMessage {
-  return message(
-    'SHIFT_REMINDER',
-    args.recipient,
-    `แจ้งเตือนเวรร้านยา ${args.shift.tagName}`,
-    {
-      preheader: `จ้งเตือนเวรร้านยา : ${describe(args.shift)}`,
-      heading: 'แจ้งเตือนเวรร้านยาวันพรุ่งนี้',
-      paragraphs: [
-        `เรียน ${args.recipient.fullName},`,
-        'แจ้งเตือนเวรร้านยาวันพรุ่งนี้',
+  return message('SHIFT_REMINDER', args.recipient, `แจ้งเตือนเวรร้านยา ${args.shift.tagName}`, {
+    preheader: `จ้งเตือนเวรร้านยา : ${describe(args.shift)}`,
+    heading: 'แจ้งเตือนเวรร้านยาวันพรุ่งนี้',
+    paragraphs: [`เรียน ${args.recipient.fullName},`, 'แจ้งเตือนเวรร้านยาวันพรุ่งนี้'],
+    details: [
+      ['เวรร้านยา', describe(args.shift)],
+      [
+        'ปฏิบัติงานร่วมกับ',
+        args.coworkers.length > 0 ? args.coworkers.join(', ') : 'ยังไม่มีใครเข้าเวรร่วมด้วย',
       ],
-      details: [
-        ['เวรร้านยา', describe(args.shift)],
-        [
-          'ปฏิบัติงานร่วมกับ',
-          args.coworkers.length > 0 ? args.coworkers.join(', ') : 'ยังไม่มีใครเข้าเวรร่วมด้วย',
-        ],
-      ],
-      buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
-    },
-  );
+    ],
+    buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
+  });
 }
 
 /** Batch notice after auto-assign or manual assignment. */
 export function assignmentsEmail(args: { recipient: Person; shifts: ShiftInfo[] }): EmailMessage {
   const count = args.shifts.length;
-  return message(
-    'ADMIN_BROADCAST',
-    args.recipient,
-    `คุณมีเวรร้านยา ${count} ครั้ง`,
-    {
-      preheader: `คุณมีเวรร้านยา ${count}  ครั้ง`,
-      heading: 'คุณมีเวรร้านยาที่ได้รับการจัดสรร ',
-      paragraphs: [
-        `เรียน ${args.recipient.fullName},`,
-        `คุณมีเวรร้านยาที่ได้รับการจัดสรรดังนี้:`,
-      ],
-      details: args.shifts
-        .slice()
-        .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
-        .map((shift, index) => [`${index + 1}.`, describe(shift)]),
-      buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
-    },
-  );
+  return message('ADMIN_BROADCAST', args.recipient, `คุณมีเวรร้านยา ${count} ครั้ง`, {
+    preheader: `คุณมีเวรร้านยา ${count}  ครั้ง`,
+    heading: 'คุณมีเวรร้านยาที่ได้รับการจัดสรร ',
+    paragraphs: [`เรียน ${args.recipient.fullName},`, `คุณมีเวรร้านยาที่ได้รับการจัดสรรดังนี้:`],
+    details: args.shifts
+      .slice()
+      .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
+      .map((shift, index) => [`${index + 1}.`, describe(shift)]),
+    buttons: [{ label: 'ดูเวรร้านยาของฉัน', url: appUrl('/my-shifts') }],
+  });
 }
