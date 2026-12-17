@@ -19,6 +19,8 @@ export default defineConfig({
     globalSetup: ['src/test/globalSetup.ts'],
     // Integration tests share one database, so files run one at a time.
     fileParallelism: false,
+    // Heavier swap tests need more than the 5 s default on slower databases (e.g. MariaDB in Docker).
+    testTimeout: 30_000,
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
