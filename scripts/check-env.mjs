@@ -5,21 +5,29 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const envPath = fileURLToPath(new URL('../.env', import.meta.url));
-if (!existsSync(envPath)) {
-  console.error(`✗ ${envPath} not found. Create it in File Manager (copy .env.example).`);
+// Same precedence as the app: variables already in the process environment
+// (e.g. set in Plesk's Node.js panel) win over the .env file.
+let raw = (process.env.DATABASE_URL ?? '').trim();
+let source = 'process environment';
+if (!raw && existsSync(envPath)) {
+  const line = readFileSync(envPath, 'utf8')
+    .split(/\r?\n/)
+    .find((l) => /^\s*DATABASE_URL\s*=/.test(l));
+  if (line) {
+    raw = line
+      .replace(/^\s*DATABASE_URL\s*=\s*/, '')
+      .replace(/^(["'])(.*)\1$/, '$2')
+      .trim();
+    source = '.env';
+  }
+}
+if (!raw) {
+  console.error(
+    '✗ DATABASE_URL is not set: neither in the Plesk Node.js panel (Custom environment variables) nor in .env',
+  );
   process.exit(1);
 }
-const line = readFileSync(envPath, 'utf8')
-  .split(/\r?\n/)
-  .find((l) => /^\s*DATABASE_URL\s*=/.test(l));
-if (!line) {
-  console.error('✗ DATABASE_URL is missing from .env');
-  process.exit(1);
-}
-const raw = line
-  .replace(/^\s*DATABASE_URL\s*=\s*/, '')
-  .replace(/^(["'])(.*)\1$/, '$2')
-  .trim();
+console.log(`DATABASE_URL source: ${source}`);
 
 const m = /^([a-z]+):\/\/(.*)$/i.exec(raw);
 if (!m) {
